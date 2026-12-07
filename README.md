@@ -82,7 +82,7 @@ Requirements:
 - No Xcode project is needed. The installed Command Line Tools on this Mac have a broken SwiftPM manifest library, so `build.sh` compiles the Swift sources directly with `swiftc`.
 
 ```sh
-cd ~/Desktop/LogLens
+cd LogLens
 ./build.sh --open
 ```
 
