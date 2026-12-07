@@ -90,7 +90,7 @@ enum EventExporter {
         for event in events {
             let row = [
                 event.fullTime,
-                event.level.title,
+                event.origin == .windows ? event.level.windowsTitle : event.level.title,
                 event.origin.title,
                 event.displayProcess,
                 event.eventID.map(String.init) ?? "",
@@ -143,7 +143,7 @@ enum EventExporter {
     static func report(_ event: LogEvent) -> String {
         var lines = [
             "Time:      \(event.fullTime)",
-            "Level:     \(event.level.title)",
+            "Level:     \(event.origin == .windows ? event.level.windowsTitle : event.level.title)",
             "Source:    \(event.origin.title)",
             "Process:   \(event.displayProcess)",
         ]

@@ -80,6 +80,7 @@ final class AppModel {
     @ObservationIgnored private var streamer: LiveLogProcess?
     @ObservationIgnored private var liveFiltersTask: Task<Void, Never>?
     @ObservationIgnored private var historyLoader: HistoryLoader?
+    @ObservationIgnored private var searchReloadTask: Task<Void, Never>?
 
     struct OverviewState {
         var isScanning = false
@@ -257,6 +258,17 @@ final class AppModel {
             banner = Banner(message: error.localizedDescription, kind: .error)
             isHistoryLoading = false
             historyLoader = nil
+        }
+    }
+
+    /// Typing in the History search reruns the query after a short pause, so
+    /// results always match the text that is on screen.
+    func scheduleHistoryReload() {
+        searchReloadTask?.cancel()
+        searchReloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard let self, !Task.isCancelled else { return }
+            self.loadHistory()
         }
     }
 

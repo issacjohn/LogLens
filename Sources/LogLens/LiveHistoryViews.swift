@@ -168,10 +168,13 @@ struct HistoryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: model.scope) { _, _ in
-            if !model.isHistoryLoading { model.loadHistory() }
+            model.loadHistory()
         }
         .onChange(of: model.range) { _, _ in
-            if !model.isHistoryLoading && model.historyArchive == nil { model.loadHistory() }
+            if model.historyArchive == nil { model.loadHistory() }
+        }
+        .onChange(of: model.searchText) { _, _ in
+            model.scheduleHistoryReload()
         }
         .navigationTitle("History")
     }
