@@ -65,6 +65,10 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
 - `HistoryLoader` parses `log show` output incrementally and keeps only the
   most recent 50,000 events (ring buffer). `LiveLogProcess` batches events and
   the model keeps 10,000.
+- History text search is **local** (`includingText: false` when building the
+  `log show` arguments). Do not reintroduce a query on every keystroke; it made
+  the page flash and lag. The Show button and range/scope changes reload the
+  range.
 - `WindowsLogImporter` streams `evtx_dump` output and caps at 100,000 events.
 - Parse off the main actor; update observable state on the main actor.
 - The `log` tool is slow. Always give the user a progress count and a cancel path.
@@ -103,6 +107,9 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
   and `WindowsEventDetailView` with General / Details / Raw tabs.
 - `windowsLevels`, `windowsLevelCounts`, and `windowsChannel` are separate from
   the macOS `scope`; do not filter Windows events with `LogScope`.
+- The import banner has a `Show All` action when levels are narrowed, and the
+  Overview uses a width-aware two-column dashboard (`WidthState`) with a
+  responsive hero. Keep both paths working at the 980 pt minimum.
 - Large imports default to errors + warnings; Information stays one chip away.
 - `.etl` is deliberately unsupported; show the user a clear error.
 - Remote/live Windows collection is out of scope; import exports instead.

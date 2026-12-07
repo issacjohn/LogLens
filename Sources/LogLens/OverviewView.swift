@@ -2,6 +2,11 @@ import SwiftUI
 
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
+    @StateObject private var layout = WidthState()
+
+    final class WidthState: ObservableObject {
+        @Published var width: CGFloat = 0
+    }
 
     private var machineName: String {
         Host.current().localizedName ?? "This Mac"
@@ -17,16 +22,15 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 hero
                 stats
-                topIssues
-                quickActions
-                recentCrashes
-                footer
+                dashboard
             }
             .padding(Space.xl)
-            .frame(maxWidth: 1_000, alignment: .leading)
+            .frame(maxWidth: 1_040, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { layout.width = $0 }
             .gridArea("overview")
         }
+        .safeAreaInset(edge: .bottom) { footer }
         .task {
             model.loadOverview()
             if model.crashes.isEmpty { model.loadCrashes() }
@@ -34,7 +38,23 @@ struct OverviewView: View {
         .navigationTitle("Overview")
     }
 
+    @ViewBuilder
     private var hero: some View {
+        if layout.width >= 900 {
+            HStack(spacing: Space.lg) {
+                heroIdentity
+                Spacer(minLength: Space.sm)
+                heroActions
+            }
+        } else {
+            VStack(alignment: .leading, spacing: Space.lg) {
+                heroIdentity
+                heroActions
+            }
+        }
+    }
+
+    private var heroIdentity: some View {
         HStack(spacing: Space.lg) {
             AppLogo(size: 76)
 
@@ -51,9 +71,11 @@ struct OverviewView: View {
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
+        }
+    }
 
-            Spacer(minLength: Space.sm)
-
+    private var heroActions: some View {
+        HStack(spacing: Space.sm) {
             Button {
                 model.toggleLive()
             } label: {
@@ -94,6 +116,27 @@ struct OverviewView: View {
                        symbol: model.overview.problemCount > 0 ? "exclamationmark.circle" : "checkmark.circle")
         } else {
             StatusPill(text: "Ready", color: .secondary, symbol: "circle")
+        }
+    }
+
+    @ViewBuilder
+    private var dashboard: some View {
+        if layout.width >= 1_030 {
+            HStack(alignment: .top, spacing: Space.xxl) {
+                topIssues
+                    .frame(width: 580)
+                VStack(spacing: Space.xxl) {
+                    quickActions
+                    recentCrashes
+                }
+                .frame(width: 420)
+            }
+        } else {
+            VStack(spacing: Space.xxl) {
+                topIssues
+                quickActions
+                recentCrashes
+            }
         }
     }
 
@@ -202,30 +245,30 @@ struct OverviewView: View {
     private var quickActions: some View {
         VStack(alignment: .leading, spacing: Space.md) {
             SectionLabel(text: "Quick actions")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 236), spacing: Space.md)],
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: Space.md)],
                       spacing: Space.md) {
                 ActionTile(
-                    title: model.isLive ? "Pause Live Log" : (model.liveEvents.isEmpty ? "Start Live Log" : "Resume Live Log"),
+                    title: model.isLive ? "Pause Live" : (model.liveEvents.isEmpty ? "Start Live" : "Resume Live"),
                     subtitle: model.isLive ? "Stop new events; your list stays" : "Watch problems as they happen",
                     symbol: model.isLive ? "pause.fill" : "play.fill",
                     action: { model.toggleLive() })
 
-                ActionTile(title: "Open Windows Log",
+                ActionTile(title: "Open Log",
                            subtitle: "Read .evtx, XML, CSV, or JSON",
                            symbol: "square.and.arrow.down",
                            action: { model.presentWindowsImportPanel() })
 
-                ActionTile(title: "Browse History",
+                ActionTile(title: "History",
                            subtitle: "Look back at a time range",
                            symbol: "clock.arrow.circlepath",
                            action: { model.sidebar = .history })
 
-                ActionTile(title: "Save Log Archive",
+                ActionTile(title: "Save Archive",
                            subtitle: "Collect logs you can reopen",
                            symbol: "archivebox",
                            action: { model.saveLogArchive() })
 
-                ActionTile(title: "Collect Diagnostics",
+                ActionTile(title: "Diagnostics",
                            subtitle: "Full sysdiagnose for support",
                            symbol: "stethoscope",
                            isBusy: model.isCollectingDiagnostics,
@@ -309,8 +352,11 @@ struct OverviewView: View {
                 .buttonStyle(.link)
         }
         .font(.caption)
-        .foregroundStyle(.tertiary)
-        .padding(.top, Space.sm)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, Space.xl)
+        .padding(.vertical, Space.sm)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 }
 

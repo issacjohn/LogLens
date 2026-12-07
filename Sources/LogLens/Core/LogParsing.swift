@@ -173,7 +173,7 @@ struct LogQuery: Equatable, Sendable {
         return arguments
     }
 
-    func historyArguments(archive: URL? = nil) -> [String] {
+    func historyArguments(archive: URL? = nil, includingText: Bool = true) -> [String] {
         var arguments = ["show", "--style", "ndjson", "--no-pager"]
         if let archive {
             arguments += ["--archive", archive.path]
@@ -185,7 +185,7 @@ struct LogQuery: Equatable, Sendable {
         } else if scope.includeInfo {
             arguments += ["--info"]
         }
-        if let predicate = predicate(includingText: true) {
+        if let predicate = predicate(includingText: includingText) {
             arguments += ["--predicate", predicate]
         }
         return arguments

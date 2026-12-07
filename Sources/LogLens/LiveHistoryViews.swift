@@ -216,9 +216,6 @@ struct HistoryView: View {
         .onChange(of: model.range) { _, _ in
             if model.historyArchive == nil { model.loadHistory() }
         }
-        .onChange(of: model.searchText) { _, _ in
-            model.scheduleHistoryReload()
-        }
         .navigationTitle("History")
     }
 

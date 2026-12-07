@@ -87,7 +87,6 @@ final class AppModel {
     @ObservationIgnored private var streamer: LiveLogProcess?
     @ObservationIgnored private var liveFiltersTask: Task<Void, Never>?
     @ObservationIgnored private var historyLoader: HistoryLoader?
-    @ObservationIgnored private var searchReloadTask: Task<Void, Never>?
 
     struct OverviewState {
         var isScanning = false
@@ -235,7 +234,8 @@ final class AppModel {
         historyProgress = 0
         banner = nil
         historyDuration = nil
-        let arguments = query.historyArguments(archive: historyArchive)
+        // Text is filtered locally so typing never waits on `log show`.
+        let arguments = query.historyArguments(archive: historyArchive, includingText: false)
         let loader = HistoryLoader(
             maxEvents: maximumHistoryEvents,
             onProgress: { [weak self] count in
@@ -272,17 +272,6 @@ final class AppModel {
             banner = Banner(message: error.localizedDescription, kind: .error)
             isHistoryLoading = false
             historyLoader = nil
-        }
-    }
-
-    /// Typing in the History search reruns the query after a short pause, so
-    /// results always match the text that is on screen.
-    func scheduleHistoryReload() {
-        searchReloadTask?.cancel()
-        searchReloadTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(450))
-            guard let self, !Task.isCancelled else { return }
-            self.loadHistory()
         }
     }
 
@@ -380,10 +369,17 @@ final class AppModel {
                 NSLog("LogLens: imported %d %@ events from %@",
                       result.events.count, result.format, url.lastPathComponent)
                 let allLevels = self.windowsLevels == Set(LogLevel.allCases)
-                let levelNote = allLevels ? "" : " Showing errors and warnings first; use the level chips for more."
-                self.banner = result.truncated
-                    ? Banner(message: "Loaded the first \(WindowsLogImporter.maximumEvents.formatted()) events from \(url.lastPathComponent).\(levelNote)", kind: .info)
-                    : Banner(message: "Loaded \(result.events.count.formatted()) events from \(url.lastPathComponent).\(levelNote)", kind: .info)
+                let levelNote = allLevels ? "" : " Showing errors and warnings first."
+                let message = result.truncated
+                    ? "Loaded the first \(WindowsLogImporter.maximumEvents.formatted()) events from \(url.lastPathComponent).\(levelNote)"
+                    : "Loaded \(result.events.count.formatted()) events from \(url.lastPathComponent).\(levelNote)"
+                self.banner = Banner(
+                    message: message,
+                    kind: .info,
+                    actionTitle: allLevels ? nil : "Show All",
+                    action: allLevels ? nil : { [weak self] in
+                        self?.windowsLevels = Set(LogLevel.allCases)
+                    })
                 // Let the table finish its first reload before changing selection.
                 try? await Task.sleep(for: .milliseconds(350))
                 let visible = result.events.filter { self.windowsLevels.contains($0.level) }

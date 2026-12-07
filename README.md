@@ -20,7 +20,7 @@ LogLens is the calm middle:
 ## Features
 
 ### Overview
-Last 15 minutes of errors and faults, recent crash reports, and one-click actions: start a live stream, open a Windows log, browse history, save a log archive, or collect a diagnostic report.
+Last 15 minutes of errors and faults grouped into top issues, recent crash reports, and one-click actions: start a live stream, open a Windows log, browse history, save a log archive, or collect a diagnostic report. On a wide window the issues and actions sit side by side, so the whole desk fits on one screen.
 
 ### Live Logs
 Stream the system log as it happens. Pause, search, filter by app or subsystem, choose how much detail to include, and save the filter for later.
@@ -31,7 +31,7 @@ Stream the system log as it happens. Pause, search, filter by app or subsystem, 
 - **Everything** — adds debug-level messages
 
 ### History
-Query an earlier time range (5 minutes by default) with a progress count and a Stop button. A **Standard** result set is filtered on the Mac before it reaches the app; wide ranges are capped at the most recent 50,000 events so memory stays bounded.
+Query an earlier time range (5 minutes by default) with a progress count and a Stop button. The range loads once; typing in the search field filters it instantly on the Mac instead of re-running `log show` for every pause. Wide ranges are capped at the most recent 50,000 events so memory stays bounded.
 
 Open a `.logarchive` saved by Console, `log collect`, or LogLens to read it the same way.
 
@@ -58,7 +58,7 @@ Drag a file onto the page, use **File > Open Windows Log…**, or double-click a
 
 The page is built for the way people actually troubleshoot Windows logs:
 
-- **Level chips** with live counts: All, Critical, Error, Warning, Information, Verbose. Large trace logs open with errors and warnings selected; turn Information back on when you need the full story.
+- **Level chips** with live counts: All, Critical, Error, Warning, Information, Verbose. Large trace logs open with errors and warnings selected; the import banner offers **Show All**, or turn Information back on when you need the full story.
 - **Channel picker** when a file contains more than one log.
 - **General / Details / Raw** tabs in the detail pane, like the event properties dialog: the message and a plain explanation, the named EventData fields, or the raw record.
 - A **status bar** with the shown/total counts and the source file.
