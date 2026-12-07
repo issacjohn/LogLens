@@ -20,7 +20,7 @@ extension View {
 
 private struct FitsContent: ViewModifier {
     var max: CGFloat
-    @State private var height: CGFloat?
+    @StateObject private var state = HeightState()
 
     func body(content: Content) -> some View {
         content
@@ -29,10 +29,14 @@ private struct FitsContent: ViewModifier {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentSize.height.rounded(.up)
             } action: { _, new in
-                if abs(new - (height ?? 0)) >= 1 { height = new }
+                if abs(new - (state.height ?? 0)) >= 1 { state.height = new }
             }
-            .frame(height: height.map { min($0, max) })
+            .frame(height: state.height.map { min($0, max) })
             .scrollBounceBehavior(.basedOnSize)
+    }
+
+    final class HeightState: ObservableObject {
+        @Published var height: CGFloat?
     }
 }
 

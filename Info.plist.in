@@ -10,8 +10,51 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>CFBundleVersion</key><string>__BUILD__</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
-<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
+<key>NSHumanReadableCopyright</key><string>LogLens. Reads macOS unified logs and Windows Event Viewer logs locally.</string>
+<key>NSAppleEventsUsageDescription</key><string>LogLens asks this only when you choose to collect a diagnostic report, which needs administrator approval.</string>
+<key>UTImportedTypeDeclarations</key>
+<array>
+  <dict>
+    <key>UTTypeIdentifier</key><string>app.loglens.logarchive</string>
+    <key>UTTypeDescription</key><string>macOS Log Archive</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>logarchive</string></array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>app.loglens.evtx</string>
+    <key>UTTypeDescription</key><string>Windows Event Log</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>evtx</string></array>
+      <key>public.mime-type</key><string>application/x-evtx</string>
+    </dict>
+  </dict>
+</array>
+<key>CFBundleDocumentTypes</key>
+<array>
+  <dict>
+    <key>CFBundleTypeName</key><string>Windows Event Log</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>app.loglens.evtx</string></array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>macOS Log Archive</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>app.loglens.logarchive</string></array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>Event Log Export</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key><array><string>public.xml</string><string>public.comma-separated-values-text</string><string>public.json</string></array>
+  </dict>
+</array>
 </dict></plist>

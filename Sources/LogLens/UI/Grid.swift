@@ -31,6 +31,7 @@ extension View {
 
 /// Frames of every probe on screen, in window points with the origin at the top left.
 @Observable
+@MainActor
 final class GridProbes {
     static let shared = GridProbes()
     static let enabled = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil
@@ -79,13 +80,17 @@ final class GridProbes {
     }
 }
 
+private final class ProbeOwner: ObservableObject {
+    let id = UUID()
+}
+
 private struct GridProbeModifier: ViewModifier {
     let kind: GridProbes.Kind
     let name: String
     let area: String
     let edge: String?
     let inset: CGFloat
-    @State private var owner = UUID()
+    @StateObject private var owner = ProbeOwner()
 
     func body(content: Content) -> some View {
         if GridProbes.enabled {
@@ -93,9 +98,9 @@ private struct GridProbeModifier: ViewModifier {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                     GridProbes.shared.update(.init(kind: kind, name: name, area: area, edge: edge, inset: inset,
                                                    x: frame.minX, y: frame.minY,
-                                                   width: frame.width, height: frame.height), owner: owner)
+                                                   width: frame.width, height: frame.height), owner: owner.id)
                 }
-                .onDisappear { GridProbes.shared.remove(kind: kind, name: name, owner: owner) }
+                .onDisappear { GridProbes.shared.remove(kind: kind, name: name, owner: owner.id) }
         } else {
             content
         }

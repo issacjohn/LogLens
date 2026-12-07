@@ -1,0 +1,154 @@
+# LogLens
+
+**An Event Viewer for your Mac.** LogLens makes the macOS unified log readable, shows crash reports in plain language, and opens Windows Event Viewer logs on the same desk.
+
+![LogLens](docs/icon.png)
+
+## Why
+
+macOS keeps a detailed record of what every app and service does, but Console.app is aimed at developers: dense columns, predicates, and raw JSON. Windows Event Viewer is familiar to anyone who has supported a PC, but it does not run on a Mac.
+
+LogLens is the calm middle:
+
+- Start with **problems** (errors and faults), not a firehose.
+- Read a sentence explaining **what the message usually means**.
+- Search by text, app, subsystem, or a raw predicate when you need it.
+- Open **crash reports** with the faulting stack and a plain explanation.
+- Import **Windows Event Viewer logs** (`.evtx`, XML, CSV, JSON) and read them with familiar Level / Event ID / Provider columns.
+- Everything stays on the Mac. There are no accounts, no network calls, and no uploads.
+
+## Features
+
+### Overview
+Last 15 minutes of errors and faults, recent crash reports, and one-click actions: start a live stream, open a Windows log, browse history, save a log archive, or collect a diagnostic report.
+
+### Live Logs
+Stream the system log as it happens. Pause, search, filter by app or subsystem, choose how much detail to include, and save the filter for later.
+
+- **Problems only** — errors and faults (the default)
+- **Standard** — normal events, errors, and faults
+- **Include details** — adds info-level messages
+- **Everything** — adds debug-level messages
+
+### History
+Query an earlier time range (5 minutes by default) with a progress count and a Stop button. A **Standard** result set is filtered on the Mac before it reaches the app; wide ranges are capped at the most recent 50,000 events so memory stays bounded.
+
+Open a `.logarchive` saved by Console, `log collect`, or LogLens to read it the same way.
+
+### Crashes
+Reads `~/Library/Logs/DiagnosticReports` and `/Library/Logs/DiagnosticReports`:
+
+- crashes, user faults, hangs, spins, memory pressure, watchdog, and kernel panics
+- exception type, termination reason, bundle, version, OS
+- the faulting thread’s top frames
+- a plain-language explanation and the raw report
+- Reveal in Finder and Copy
+
+### Windows Events
+Open a Windows Event Viewer export on the Mac:
+
+| Format | How |
+| --- | --- |
+| `.evtx` | Native Windows event log, parsed locally by the bundled `evtx_dump` |
+| `.xml` | Event Viewer’s *Save All Events As XML* |
+| `.csv` | Event Viewer’s *Save All Events As CSV* |
+| `.json` | `evtx_dump` JSONL, Winlogbeat, or a generic JSON export |
+
+Drag a file onto the page, use **File > Open Windows Log…**, or double-click a supported file in Finder. Filter by Level, Provider, Event ID, text, or raw fields. Event data fields are shown by name, like Event Viewer’s Details pane.
+
+> Live collection from a remote Windows PC over WinRM/SMB is not part of this version. Export the log from Windows, then open it here.
+
+### Advanced mode
+Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It adds:
+
+- subsystem, category, process and thread IDs, library paths
+- the original JSON or Windows event fields
+- a free-form NSPredicate field for the `log` tool
+- raw crash report text
+
+### Export and diagnostics
+- Export the current page as **CSV**, **JSON**, or **plain text**
+- Copy a readable report for one event or crash
+- Save a `.logarchive` of the chosen History range
+- Collect a **sysdiagnose** bundle (macOS asks for an administrator password; the bundle appears on the Desktop)
+- Open Console, or reveal the DiagnosticReports folder
+
+## Build
+
+Requirements:
+
+- macOS 15 or later (developed on macOS 27)
+- Xcode Command Line Tools (`xcode-select --install`)
+- No Xcode project is needed. The installed Command Line Tools on this Mac have a broken SwiftPM manifest library, so `build.sh` compiles the Swift sources directly with `swiftc`.
+
+```sh
+cd ~/Desktop/LogLens
+./build.sh --open
+```
+
+The app is installed to `~/Applications/LogLens.app` and signed ad hoc. To use your Apple Development certificate, set `SIGN_IDENTITY` or install one in Xcode.
+
+### Checks
+
+```sh
+tools/selftest.sh        # 64 in-app checks: parsers, predicates, real EVTX, log show, crash reports
+tools/grid-lint.sh       # spacing stays on the 4 pt grid
+tools/live-smoke.sh      # starts the real log stream for 3 seconds
+tools/history-smoke.sh   # runs a real log show query
+tools/snap.sh            # light and dark PNGs of every page and Settings tab
+```
+
+`tools/snap.sh` uses sample data. To capture real data, run the binary with `APP_SNAPSHOT` and no `APP_SEED`:
+
+```sh
+APP_SNAPSHOT=/tmp/real-shots ~/Applications/LogLens.app/Contents/MacOS/LogLens
+```
+
+Screen capture needs Screen Recording permission for the terminal or agent that starts the app. Without it, LogLens falls back to drawing the view hierarchy, which leaves the sidebar blank but keeps the content readable.
+
+### Development without SwiftPM
+
+All Swift files under `Sources/LogLens` are compiled as one module. SwiftUI’s `@State` and `@Bindable` macros are unavailable in the Command Line Tools (the `SwiftUIMacros` plugin ships with Xcode), so the app uses `@StateObject`, `ObservableObject`, `@Observable`, and explicit `Binding(get:set:)` instead.
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| Start / stop live log | ⌘R |
+| Reload history | ⇧⌘R |
+| Clear live log | ⌘K |
+| Save current filter | ⌘D |
+| Open Windows log | ⌘O |
+| Open log archive | ⇧⌘O |
+| Export events | ⇧⌘E |
+| Save log archive | ⌥⌘S |
+| Advanced mode | ⌥⌘A |
+| Settings | ⌘, |
+
+## Where the data lives
+
+- Saved filters: `~/Library/Application Support/LogLens/filters.json`
+- Crash reports: `~/Library/Logs/DiagnosticReports` and `/Library/Logs/DiagnosticReports`
+- Unified log: read through `/usr/bin/log`; LogLens does not copy or index it
+- Imported Windows logs: read from the file you choose; only the parsed events stay in memory while the app is open
+
+## Limitations
+
+- Wide history ranges are slow because macOS writes a lot of log data. Start with Problems and a short range, then widen.
+- macOS redacts some values in the unified log; those appear as `<private>`. LogLens says so instead of pretending the message is empty.
+- LogLens keeps the most recent 50,000 history events and 10,000 live events in memory. It tells you when it truncates.
+- `.etl` (Event Tracing for Windows) is not supported. Convert or export it to `.evtx`/XML first.
+- Sysdiagnose needs administrator approval; other features do not.
+- The app is not sandboxed and is not notarized, because it needs to run `/usr/bin/log`, `evtx_dump`, and `sysdiagnose`.
+
+## Third-party notices
+
+- [`evtx_dump`](https://github.com/omerbenamram/evtx) 0.16.1 — Apache-2.0. Bundled as `Contents/Resources/evtx_dump` and used to parse `.evtx` files.
+- `fixtures/sample-security.evtx` comes from the evtx project’s test corpus (MIT/Apache-2.0). It is used only by the self-test.
+- Apple frameworks: SwiftUI, AppKit, Foundation, UniformTypeIdentifiers.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

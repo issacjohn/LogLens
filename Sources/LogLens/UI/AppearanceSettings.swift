@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Settings > Appearance: the accent color. Light and dark mode follow the Mac.
 struct AppearanceSettings: View {
-    @Bindable private var store = ThemeStore.shared
+    private var store = ThemeStore.shared
 
     var body: some View {
         Section {

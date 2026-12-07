@@ -1,4 +1,4 @@
-import SwiftData
+import AppKit
 import SwiftUI
 
 struct ContentView: View {
@@ -8,84 +8,129 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
-        } content: {
-            ItemList(page: model.sidebar ?? .all)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 320)
+                .navigationSplitViewColumnWidth(min: 188, ideal: 216, max: 280)
         } detail: {
-            ItemDetail()
+            VStack(spacing: 0) {
+                if let banner = model.banner {
+                    BannerView(banner: banner) { model.banner = nil }
+                }
+                page
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .toolbar { toolbar }
         }
         .task {
-            SeedData.insertIfRequested(into: model)
-            SelfTest.runIfRequested(model: model)
+            model.savedFilters.reload()
+            SelfTest.runIfRequested()
             Snapshot.runIfRequested(model: model, openSettings: openSettings)
+            if ProcessInfo.processInfo.environment["APP_START_LIVE"] == "1" { model.startLive() }
+            if let path = ProcessInfo.processInfo.environment["APP_IMPORT"], !path.isEmpty {
+                model.importWindowsLog(URL(fileURLWithPath: path))
+            }
+            handlePendingFiles()
+        }
+        .task(id: model.banner?.id) {
+            guard let banner = model.banner, banner.kind == .info else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if model.banner?.id == banner.id { model.banner = nil }
+        }
+        .onOpenURL { url in open(url) }
+        .onReceive(NotificationCenter.default.publisher(for: .openLogFiles)) { note in
+            guard let paths = note.object as? [String] else { return }
+            for path in paths { open(URL(fileURLWithPath: path)) }
+            AppDelegate.pendingFiles.removeAll()
         }
     }
 
     private var sidebar: some View {
-        @Bindable var model = model
-        return List(SidebarItem.allCases, selection: $model.sidebar) { page in
-            Label(page.title, systemImage: page.symbol)
-                .tag(page)
-        }
-        .navigationSplitViewColumnWidth(min: 180, ideal: 212)
-    }
-}
-
-struct ItemList: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.modelContext) private var context
-    @Query(sort: \Item.createdAt, order: .reverse) private var items: [Item]
-    let page: SidebarItem
-
-    private var visible: [Item] {
-        page == .starred ? items.filter(\.isStarred) : items
-    }
-
-    var body: some View {
-        @Bindable var model = model
-        List(visible, selection: $model.selection) { item in
-            Label(item.title, systemImage: item.isStarred ? "star.fill" : "circle")
-                .tag(item.id)
-                .contextMenu {
-                    Button("Delete", role: .destructive) { context.delete(item) }
+        List(selection: Binding(get: { model.sidebar }, set: { model.sidebar = $0 })) {
+            Section("Monitor") {
+                ForEach(SidebarItem.monitor) { row($0) }
+            }
+            Section("Problems") {
+                ForEach(SidebarItem.problems) { item in
+                    row(item, count: model.crashes.count)
                 }
-        }
-        .overlay {
-            if visible.isEmpty {
-                ContentUnavailableView(
-                    "No Items",
-                    systemImage: page.symbol,
-                    description: Text("Press Command-N to add one.")
-                )
+            }
+            Section("Sources") {
+                ForEach(SidebarItem.sources) { item in
+                    row(item, count: item == .windows ? model.windowsEvents.count : nil)
+                }
             }
         }
-        .navigationTitle(page.title)
-        .toolbar {
-            ToolbarItem {
-                Button("New Item", systemImage: "plus") { model.addItem() }
-                    .help("Add an item (Command-N)")
+        .listStyle(.sidebar)
+        .navigationTitle("LogLens")
+    }
+
+    private func row(_ item: SidebarItem, count: Int? = nil) -> some View {
+        HStack(spacing: Space.sm) {
+            Label(item.title, systemImage: item.symbol)
+            Spacer(minLength: Space.xs)
+            if let count, count > 0 {
+                Text(count.formatted())
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, Space.xs)
+                    .padding(.vertical, 1)
+                    .background(.quaternary, in: Capsule())
             }
+        }
+        .tag(item)
+        .help(item.title)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch model.sidebar ?? .overview {
+        case .overview: OverviewView()
+        case .live: LiveLogsView()
+        case .history: HistoryView()
+        case .crashes: CrashesView()
+        case .windows: WindowsEventsView()
+        case .saved: SavedFiltersView()
         }
     }
-}
 
-struct ItemDetail: View {
-    @Environment(AppModel.self) private var model
-    @Query private var items: [Item]
-
-    var body: some View {
-        if let item = items.first(where: { $0.id == model.selection }) {
-            @Bindable var item = item
-            Form {
-                TextField("Title", text: $item.title)
-                Toggle("Starred", isOn: $item.isStarred)
-                TextField("Notes", text: $item.notes, axis: .vertical)
-                    .lineLimit(4...)
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                model.presentWindowsImportPanel()
+            } label: {
+                Label("Open Windows Log", systemImage: "square.and.arrow.down")
             }
-            .formStyle(.grouped)
-            } else {
-            ContentUnavailableView("No Selection", systemImage: "sidebar.right")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+            .help("Open a Windows Event Viewer log (Command-O)")
+
+            Button {
+                model.exportCurrentEvents()
+            } label: {
+                Label("Export", systemImage: "square.and.arrow.up")
+            }
+            .help("Export the events on this page (Shift-Command-E)")
+            .disabled(model.currentEvents.isEmpty)
+
+            Button {
+                model.advanced.toggle()
+            } label: {
+                Label("Advanced", systemImage: model.advanced ? "curlybraces.square.fill" : "curlybraces.square")
+            }
+            .help(model.advanced ? "Hide raw fields (Option-Command-A)" : "Show raw fields (Option-Command-A)")
+        }
+    }
+
+    private func handlePendingFiles() {
+        guard !AppDelegate.pendingFiles.isEmpty else { return }
+        let paths = AppDelegate.pendingFiles
+        AppDelegate.pendingFiles.removeAll()
+        for path in paths { open(URL(fileURLWithPath: path)) }
+    }
+
+    private func open(_ url: URL) {
+        if url.pathExtension.lowercased() == "logarchive" || url.hasDirectoryPath {
+            model.openArchive(url)
+        } else {
+            model.importWindowsLog(url)
+        }
     }
 }

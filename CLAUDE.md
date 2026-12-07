@@ -1,52 +1,107 @@
 # LogLens
 
-A native macOS app in SwiftUI. It runs on this Mac only, with a local
-SwiftData database and no server.
+A native macOS app in SwiftUI that reads the macOS unified log, crash
+reports, and Windows Event Viewer exports. It runs on this Mac only, has no
+server, and makes no network requests.
 
 ## Layout
 
-- `Sources/LogLens/` the app. `App.swift` has the window, menus, and the database location.
-- `Sources/LogLensKit/` rules and data logic with no SwiftUI. Tests in `Tests/LogLensKitTests/`.
-- `Package.swift` a Swift package. There is no Xcode project.
-- `build.sh` builds, signs, and installs `~/Applications/LogLens.app`.
-- `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
-- `docs/` the brief, the screen index, and the user stories, when they exist.
+- `Sources/LogLens/` — the app, compiled as one module.
+  - `App.swift` — window, menus, Settings, app delegate, file opening.
+  - `AppModel.swift` — observable state and actions (live, history, crashes, import).
+  - `Models.swift` — `LogEvent`, levels, scopes, saved filters, sidebar pages.
+  - `ContentView.swift` — sidebar, page routing, global toolbar.
+  - `OverviewView.swift`, `LiveHistoryViews.swift`, `CrashesView.swift`,
+    `WindowsEventsView.swift`, `SavedFiltersView.swift` — the pages.
+  - `Core/` — parsers and system commands with no SwiftUI:
+    `LogParsing`, `LiveLogProcess`, `HistoryLoader`, `CrashReports`,
+    `WindowsEvents`, `PlainLanguage`, `Storage`, `ProcessRunner`.
+  - `UI/` — theme, 4 pt grid, window behavior, shared components, event detail.
+  - `Snapshot.swift`, `SelfTest.swift`, `DemoData.swift` — agent-facing checks.
+- `Vendor/bin/evtx_dump` — bundled Apache-2.0 Windows EVTX parser.
+- `fixtures/sample-security.evtx` — real EVTX used by the self-test.
+- `build.sh` — `swiftc` → `.app` bundle → codesign → `~/Applications`.
+- `Icon/AppIcon.icon` — Icon Composer source for Xcode/actool.
+- `tools/make_icon.swift` — draws the flat `.icns` when actool is unavailable.
+- `tools/` — self-test, snapshots, grid checks, live/history smoke tests.
+
+There is no Xcode project and no SwiftPM package. The Command Line Tools on
+this Mac ship a SwiftPM manifest library that cannot link (`PackageDescription`
+symbols are missing), so all sources are compiled with `swiftc` directly.
 
 ## Build and check
 
-- Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
-- Unit tests: `swift test --scratch-path ~/Library/Developer/LogLens/test-build`.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
-- After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/LogLens-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
-  For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
-- Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
-- Never test against the real database in `~/Library/Application Support/LogLens/`.
-- Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/LogLens-shots/*-layout.json`. Both print PASS.
-- A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
+- Build and install: `./build.sh`. Add `--open` to restart the app with the new build.
+- Self-test (parsers, predicates, real `log show`, real `.evtx`, real crash reports):
+  `tools/selftest.sh` — exit 0 when every check passes.
+- Real live stream: `tools/live-smoke.sh`.
+- Real history query: `tools/history-smoke.sh`.
+- After every UI change, take snapshots and look at them: `tools/snap.sh`.
+  It writes `/tmp/LogLens-shots/<page>-light.png` and `-dark.png` for every
+  sidebar page and Settings tab, then quits. `APP_SEED=1` is set by the script.
+- Grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/LogLens-shots/*-layout.json`.
+- A change is done when the build has no errors, the grid checks pass, and
+  the light and dark snapshots look right.
+
+## SwiftUI macro constraint
+
+The Command Line Tools do **not** ship `SwiftUIMacros`, so `@State` and
+`@Bindable` do not compile. Use:
+
+- `@StateObject` + `ObservableObject` for local view state
+- `@Observable` (Observation macro, which is available) for `AppModel` and `ThemeStore`
+- explicit `Binding(get:set:)` instead of `$model.property`
+- `@Environment(AppModel.self)` for the model
+- `@StateObject private var holder = ModelHolder()` in `App.swift`
+
+Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
+`@EnvironmentObject` are ordinary property wrappers and still work if needed.
+
+## Performance rules
+
+- Default scope is **Problems only** and default range is **5 minutes** (the Overview scans 15 minutes).
+  One hour of all macOS logs on this Mac is ~3.6 million lines; never load
+  that eagerly.
+- `HistoryLoader` parses `log show` output incrementally and keeps only the
+  most recent 50,000 events (ring buffer). `LiveLogProcess` batches events and
+  the model keeps 10,000.
+- `WindowsLogImporter` streams `evtx_dump` output and caps at 100,000 events.
+- Parse off the main actor; update observable state on the main actor.
+- The `log` tool is slow. Always give the user a progress count and a cancel path.
+
+## Data
+
+- No SwiftData. Saved filters are JSON at
+  `~/Library/Application Support/LogLens/filters.json`.
+- Imported Windows events and live/history events live in memory only.
+- The app is not sandboxed: it runs `/usr/bin/log`, bundles `evtx_dump`, reads
+  `~/Library/Logs/DiagnosticReports`, and may call `osascript` for sysdiagnose.
 
 ## Design rules
 
-- Use Apple's controls and system styles. Only the accent color is custom: `UI/Theme.swift` (`ThemeStore.defaultID`). People change it, and light or dark mode, in Settings > Appearance.
-- Views use `.tint`, `Palette.accent`, `Palette.accentText` (accent-colored text), and `Palette.onAccent` (text on an accent fill). Never hard-code colors, radii, or durations in views.
-- Compare accents: add `APP_ACCENT=<id>` to the snapshot command.
-- Spacing comes from `Space` in `UI/Grid.swift`, on a 4 pt grid. Mark custom pages and cards with `.gridArea` and `.gridProbe`.
-- Windows open calm: `.noInitialFocus()` on every window and sheet (no focus ring or selected text on open), `.fitsContent()` on sheets and Settings tabs (no scroll bar with nothing to scroll). System scroll bars. Both in `UI/WindowBehavior.swift`.
-- Settings: one tab per topic in `SettingsView.swift`, one grouped Form per tab. Add a case to `SettingsTab` for a new tab.
-- Window chrome (title bar, toolbar, sidebar, menus, sheets) stays system. Buttons use system styles, like `.borderedProminent`.
-- Colors: `.primary`, `.secondary`, `.tint`, and system colors. Never fixed grays or white for text.
-- Every action has a menu bar item and a keyboard shortcut.
-- `Label` for icon and text pairs. SF Symbols for icons.
+- Use Apple's controls and system styles. The only custom color is the accent
+  in `UI/Theme.swift`; people can change it in Settings > Appearance.
+- Views use `.tint`, `Palette.accent`, `Palette.accentText`,
+  `Palette.onAccent`. Never hard-code an accent hex in a view.
+- Spacing comes from `Space` in `UI/Grid.swift` (4 pt grid). Mark custom
+  pages/cards with `.gridArea` and `.gridProbe`.
+- Windows open calm: `.noInitialFocus()`; Settings and sheets use `.fitsContent()`.
+- Use `.primary`, `.secondary`, and system colors — never fixed grays/whites.
+- Every action has a menu item and a keyboard shortcut where it makes sense.
+- `Label` for icon + text, SF Symbols for icons.
 - `ContentUnavailableView` for empty states.
-- Liquid Glass belongs to floating controls only, never to content.
+- Keep the window chrome native. No custom title bars, sidebars, or toolbars.
 
-## Skills
+## Windows support
 
-The bama plugin has a skill for each step: `mac-design` (design rules),
-`design-system` (accent and tokens), `layout-grid`, `ux-design`,
-`swift-swiftui`, `os-integrations`, `performance`, `build-and-verify`,
-`test-mac-app`, `app-icon`, `user-stories`, and `improve-loop`. Use them.
+- `WindowsLogImporter` handles `.evtx`, Event Viewer XML, CSV, `evtx_dump` JSONL,
+  Winlogbeat JSON, and generic JSON.
+- `.etl` is deliberately unsupported; show the user a clear error.
+- Remote/live Windows collection is out of scope; import exports instead.
+- The bundled parser is Apache-2.0. Keep `THIRD_PARTY_NOTICES.md` and
+  `Vendor/evtx_dump-LICENSE.txt` when updating it.
 
 ## Git
 
-- Commit after each working change, with a message that says what the user can now do.
+- Commit after each working change, with a message that says what the user
+  can now do.

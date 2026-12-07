@@ -1,58 +1,107 @@
 import AppKit
-import SwiftData
 import SwiftUI
 
 // LogLens
 //   LogLens                      the app
-//   APP_STORE=<file> LogLens     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> LogLens   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 LogLens           fill an empty /tmp store with sample items (tools/snap.sh)
-//   LogLens --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
+//   APP_SNAPSHOT=<dir> LogLens   save a PNG of every page and Settings tab in light and dark mode, then quit
+//   APP_SEED=1 LogLens           fill the pages with sample data (tools/snap.sh)
+//   LogLens --selftest           run the self-test and quit with 0 or 1 (tools/selftest.sh)
 //   APP_ACCENT=<id> LogLens      run with another accent from Theme.all (UI/Theme.swift)
 //   APP_GRID=1 LogLens           draw the 8 pt grid and the layout probes over the window
+//   EVTX_DUMP=<path> LogLens     use a different evtx_dump helper (development only)
+//   APP_IMPORT=<file> LogLens    open a Windows log at launch (development only)
+//   APP_START_LIVE=1 LogLens     start the live stream at launch (development only)
+
+@MainActor
+final class ModelHolder: ObservableObject {
+    let model = AppModel()
+}
 
 @main
 struct LogLensApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
+    @StateObject private var holder = ModelHolder()
 
     var body: some Scene {
         Window("LogLens", id: "main") {
             ContentView()
-                .environment(model)
+                .environment(holder.model)
                 .themed()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 980, minHeight: 620)
         }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
+        .defaultSize(width: 1320, height: 820)
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
             ToolbarCommands()
+
             CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
+                Button("Open Windows Log…") { holder.model.presentWindowsImportPanel() }
+                    .keyboardShortcut("o")
+                Button("Open Log Archive…") { holder.model.presentOpenArchivePanel() }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+            }
+
+            CommandGroup(after: .saveItem) {
+                Button("Export Events…") { holder.model.exportCurrentEvents() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                Button("Save Log Archive…") { holder.model.saveLogArchive() }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+            }
+
+            CommandMenu("Logs") {
+                Button(holder.model.isLive ? "Stop Live Log" : "Start Live Log") { holder.model.toggleLive() }
+                    .keyboardShortcut("r")
+                Button("Reload History") { holder.model.loadHistory() }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Clear Live Log") { holder.model.clearLive() }
+                    .keyboardShortcut("k")
+                Divider()
+                Button("Save Current Filter") { holder.model.saveCurrentFilter() }
+                    .keyboardShortcut("d")
+                Divider()
+                Toggle("Advanced Mode", isOn: Binding(
+                    get: { holder.model.advanced },
+                    set: { holder.model.advanced = $0 }))
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                Divider()
+                Button("Collect Diagnostics…") { holder.model.collectSysdiagnose() }
+                    .disabled(holder.model.isCollectingDiagnostics)
+            }
+
+            CommandGroup(replacing: .help) {
+                Button("Open Console") { holder.model.openConsole() }
+                Button("Reveal Diagnostic Reports") { holder.model.reveal(AppPaths.userCrashReports) }
             }
         }
 
         Settings {
             SettingsView()
-                .environment(model)
+                .environment(holder.model)
                 .themed()
         }
         .windowResizability(.contentSize)
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Files that arrived before the window subscribed to the notification.
+    static var pendingFiles: [String] = []
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func application(_ sender: NSApplication, openFiles filenames: [String]) {
+        AppDelegate.pendingFiles = filenames
+        NotificationCenter.default.post(name: .openLogFiles, object: filenames)
+        sender.reply(toOpenOrPrint: .success)
+    }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
@@ -60,27 +109,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Where the data lives: ~/Library/Application Support/LogLens/LogLens.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
-
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
-        }
-        let dir = URL.applicationSupportDirectory.appending(path: "LogLens", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "LogLens.store")
-    }
-
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
-        }
-    }
+extension Notification.Name {
+    static let openLogFiles = Notification.Name("app.loglens.openLogFiles")
 }

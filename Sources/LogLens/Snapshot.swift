@@ -3,23 +3,20 @@ import IOKit.pwr_mgt
 import SwiftUI
 
 /// Screenshot mode for agents.
-///   APP_STORE=/tmp/test.store APP_SNAPSHOT=/tmp/shots ~/Applications/LogLens.app/Contents/MacOS/LogLens
+///   APP_SNAPSHOT=/tmp/shots APP_SEED=1 ~/Applications/LogLens.app/Contents/MacOS/LogLens
 /// writes <page>-light.png and <page>-dark.png for every sidebar page, and
 /// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
 /// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
-/// APP_SNAPSHOT_PAGES=all,starred limits the pages. Add "settings" to include Settings.
+/// APP_SNAPSHOT_PAGES=all,insights limits the pages. Add "settings" to include Settings.
 /// Add APP_ACCENT=<id> to see the pages in another accent.
+@MainActor
 enum Snapshot {
     static func runIfRequested(model: AppModel, openSettings: OpenSettingsAction) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
-        // Snapshots never run against the real database.
-        guard Store.isOverridden else {
-            print("SNAPSHOT refused: set APP_STORE to a file in /tmp")
-            NSApp.terminate(nil)
-            return
-        }
+        if env["APP_SEED"] == "1" { model.seedForSnapshots() }
         let only = env["APP_SNAPSHOT_PAGES"].map { Set($0.split(separator: ",").map(String.init)) }
+        let wait = Double(env["APP_SNAPSHOT_WAIT"] ?? "") ?? 0.8
         Task {
             // A sleeping display gives screencapture nothing. Declaring user
             // activity wakes it; the assertion keeps it on until the run quits.
@@ -34,7 +31,8 @@ enum Snapshot {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in SidebarItem.allCases where only?.contains(page.rawValue) ?? true {
                     model.sidebar = page
-                    try? await Task.sleep(for: .seconds(0.8))
+                    model.prepareSnapshot(page: page)
+                    try? await Task.sleep(for: .seconds(wait))
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                 }
             }
@@ -46,7 +44,7 @@ enum Snapshot {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                     for tab in SettingsTab.allCases {
                         model.settingsTab = tab
-                        try? await Task.sleep(for: .seconds(0.8))
+                        try? await Task.sleep(for: .seconds(wait))
                         let settings = NSApp.windows.first { $0.isVisible && $0 !== main && !$0.isSheet }
                         capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: settings)
                     }
@@ -68,12 +66,21 @@ enum Snapshot {
         // Another app can hide this one while snapshots run (computer use hides
         // apps it does not control). Hidden windows cannot be captured.
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
-        guard let window = window ?? NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else {
+        guard let window = window ?? NSApp.windows.first(where: {
+            $0.canBecomeMain && !$0.isSheet && ($0.identifier?.rawValue == "main" || $0.title == "LogLens")
+        }) ?? NSApp.windows.first(where: { $0.canBecomeMain && !$0.isSheet }) else {
             print("SNAPSHOT no window")
             return
         }
         // Active, like a window someone is using: real accent colors and focus rings.
         NSApp.activate()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        let isMain = window.identifier?.rawValue == "main" || window.title == "LogLens"
+        if isMain {
+            window.setContentSize(NSSize(width: 1320, height: 820))
+        } else if window.frame.width < 900 || window.frame.height < 600 {
+            window.setContentSize(NSSize(width: 1320, height: 820))
+        }
         window.makeKeyAndOrderFront(nil)
         let size = window.contentView?.bounds.size ?? .zero
         GridProbes.shared.write(to: path.replacingOccurrences(of: ".png", with: "-layout.json"), window: size)
@@ -86,8 +93,15 @@ enum Snapshot {
             try? shot.run()
             shot.waitUntilExit()
             if FileManager.default.fileExists(atPath: path) {
-                print("SNAPSHOT \(path)")
-                return
+                // Without Screen Recording permission, WindowServer can return
+                // a Dock-sized thumbnail instead of the window pixels.
+                if let image = NSImage(contentsOfFile: path),
+                   image.size.width >= window.frame.width * 0.8,
+                   image.size.height >= window.frame.height * 0.8 {
+                    print("SNAPSHOT \(path)")
+                    return
+                }
+                try? FileManager.default.removeItem(atPath: path)
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
