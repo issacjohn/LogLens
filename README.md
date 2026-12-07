@@ -54,7 +54,15 @@ Open a Windows Event Viewer export on the Mac:
 | `.csv` | Event Viewer’s *Save All Events As CSV* |
 | `.json` | `evtx_dump` JSONL, Winlogbeat, or a generic JSON export |
 
-Drag a file onto the page, use **File > Open Windows Log…**, or double-click a supported file in Finder. Filter by Level, Provider, Event ID, text, or raw fields. Event data fields are shown by name, like Event Viewer’s Details pane.
+Drag a file onto the page, use **File > Open Windows Log…**, or double-click a supported file in Finder.
+
+The page is built for the way people actually troubleshoot Windows logs:
+
+- **Level chips** with live counts: All, Critical, Error, Warning, Information, Verbose. Large trace logs open with errors and warnings selected; turn Information back on when you need the full story.
+- **Channel picker** when a file contains more than one log.
+- **General / Details / Raw** tabs in the detail pane, like the event properties dialog: the message and a plain explanation, the named EventData fields, or the raw record.
+- A **status bar** with the shown/total counts and the source file.
+- **Provider-aware hints** for common Windows and Cisco Zero Trust Access failures, including the HTTP 400 / blocked-destination case.
 
 > Live collection from a remote Windows PC over WinRM/SMB is not part of this version. Export the log from Windows, then open it here.
 
@@ -72,6 +80,14 @@ Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It ad
 - Save a `.logarchive` of the chosen History range
 - Collect a **sysdiagnose** bundle (macOS asks for an administrator password; the bundle appears on the Desktop)
 - Open Console, or reveal the DiagnosticReports folder
+
+## Install
+
+Download `dist/LogLens-0.1.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
+
+The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the app has no network features.
+
+To rebuild the DMG yourself: `tools/package.sh`.
 
 ## Build
 
@@ -91,7 +107,7 @@ The app is installed to `~/Applications/LogLens.app` and signed ad hoc. To use y
 ### Checks
 
 ```sh
-tools/selftest.sh        # 64 in-app checks: parsers, predicates, real EVTX, log show, crash reports
+tools/selftest.sh        # 75 in-app checks: parsers, predicates, real EVTX, log show, crash reports
 tools/grid-lint.sh       # spacing stays on the 4 pt grid
 tools/live-smoke.sh      # starts the real log stream for 3 seconds
 tools/history-smoke.sh   # runs a real log show query

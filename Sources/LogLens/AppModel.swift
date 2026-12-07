@@ -3,11 +3,13 @@ import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct Banner: Identifiable, Hashable {
+struct Banner: Identifiable {
     enum Kind { case info, error }
     var id = UUID()
     var message: String
     var kind: Kind = .info
+    var actionTitle: String?
+    var action: (() -> Void)?
 }
 
 struct WindowsImportSummary: Hashable, Sendable {
@@ -52,6 +54,10 @@ final class AppModel {
     var liveEvents: [LogEvent] = []
     var historyEvents: [LogEvent] = []
     var windowsEvents: [LogEvent] = []
+    var windowsLevels: Set<LogLevel> = Set(LogLevel.allCases)
+    var windowsLevelCounts: [LogLevel: Int] = [:]
+    var windowsChannel = ""
+    var windowsChannels: [WindowsChannel] = []
     var crashes: [CrashReport] = []
     var windowsImport: WindowsImportSummary?
     var windowsSourceURL: URL?
@@ -75,6 +81,7 @@ final class AppModel {
     var historyArchive: URL?
     var overview = OverviewState()
     var savedFilters = SavedFilterStore()
+    var isHelpPresented = false
 
     private let maximumHistoryEvents = 50_000
     @ObservationIgnored private var streamer: LiveLogProcess?
@@ -86,8 +93,11 @@ final class AppModel {
         var isScanning = false
         var scannedAt: Date?
         var problemCount = 0
-        var recentProblems: [LogEvent] = []
+        var faultCount = 0
+        var errorCount = 0
+        var topIssues: [IssueGroup] = []
         var hasScanned = false
+        let windowMinutes = 15
     }
 
     init() {
@@ -122,7 +132,11 @@ final class AppModel {
     }
 
     var filteredWindows: [LogEvent] {
-        windowsEvents.filter { scope.allows($0) && query.matchesLocally($0) }
+        windowsEvents.filter {
+            windowsLevels.contains($0.level)
+                && (windowsChannel.isEmpty || $0.channel == windowsChannel)
+                && query.matchesLocally($0)
+        }
     }
 
     var filteredCrashes: [CrashReport] {
@@ -298,28 +312,6 @@ final class AppModel {
         }
     }
 
-    /// Shows the recent errors the Overview found, in the History page.
-    func showOverviewProblems() {
-        guard !overview.recentProblems.isEmpty else {
-            sidebar = .history
-            loadHistory()
-            return
-        }
-        historyEvents = overview.recentProblems
-        historyArchive = nil
-        historyDuration = nil
-        sidebar = .history
-        selectedHistoryID = overview.recentProblems.first?.id
-    }
-
-    func showOverviewProblem(_ event: LogEvent) {
-        historyEvents = overview.recentProblems
-        historyArchive = nil
-        historyDuration = nil
-        sidebar = .history
-        selectedHistoryID = event.id
-    }
-
     func closeArchive() {
         historyArchive = nil
         historyEvents = []
@@ -364,24 +356,38 @@ final class AppModel {
             guard let self else { return }
             do {
                 let result = try await WindowsLogImporter.load(url: url)
+                self.selectedWindowsID = nil
                 self.windowsEvents = result.events
+                self.windowsLevelCounts = Dictionary(grouping: result.events, by: \.level).mapValues(\.count)
+                self.windowsChannels = Dictionary(grouping: result.events, by: \.channel)
+                    .map { WindowsChannel(name: $0.key, count: $0.value.count) }
+                    .sorted { $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count }
+                self.windowsChannel = ""
                 self.searchText = ""
                 self.processFilter = ""
                 self.subsystemFilter = ""
-                if self.scope == .problems, !result.events.contains(where: { $0.level.isProblem }) {
-                    self.scope = .standard
+                let problems = result.events.lazy.filter { $0.level.isProblem }.count
+                if problems > 0, problems * 20 >= result.events.count {
+                    self.windowsLevels = [.fault, .error, .warning]
+                } else {
+                    self.windowsLevels = Set(LogLevel.allCases)
                 }
                 self.windowsSourceURL = url
                 self.windowsImport = WindowsImportSummary(
                     fileName: url.lastPathComponent, format: result.format, date: .now,
                     count: result.events.count, truncated: result.truncated)
-                self.selectedWindowsID = result.events.first?.id
                 self.isImportingWindows = false
                 NSLog("LogLens: imported %d %@ events from %@",
                       result.events.count, result.format, url.lastPathComponent)
+                let allLevels = self.windowsLevels == Set(LogLevel.allCases)
+                let levelNote = allLevels ? "" : " Showing errors and warnings first; use the level chips for more."
                 self.banner = result.truncated
-                    ? Banner(message: "Loaded the first \(WindowsLogImporter.maximumEvents.formatted()) events from \(url.lastPathComponent).", kind: .info)
-                    : Banner(message: "Loaded \(result.events.count.formatted()) events from \(url.lastPathComponent).", kind: .info)
+                    ? Banner(message: "Loaded the first \(WindowsLogImporter.maximumEvents.formatted()) events from \(url.lastPathComponent).\(levelNote)", kind: .info)
+                    : Banner(message: "Loaded \(result.events.count.formatted()) events from \(url.lastPathComponent).\(levelNote)", kind: .info)
+                // Let the table finish its first reload before changing selection.
+                try? await Task.sleep(for: .milliseconds(350))
+                let visible = result.events.filter { self.windowsLevels.contains($0.level) }
+                self.selectedWindowsID = visible.first?.id ?? result.events.first?.id
             } catch {
                 self.isImportingWindows = false
                 self.banner = Banner(message: error.localizedDescription, kind: .error)
@@ -392,12 +398,37 @@ final class AppModel {
 
     func closeWindowsImport() {
         windowsEvents = []
+        windowsLevels = Set(LogLevel.allCases)
+        windowsLevelCounts = [:]
+        windowsChannel = ""
+        windowsChannels = []
         windowsImport = nil
         windowsSourceURL = nil
         selectedWindowsID = nil
     }
 
     // MARK: Saved filters
+
+    var lastDeletedFilter: SavedFilter?
+
+    func deleteSavedFilter(_ filter: SavedFilter) {
+        lastDeletedFilter = filter
+        savedFilters.remove(id: filter.id)
+        if selectedSavedID == filter.id {
+            selectedSavedID = savedFilters.filters.first?.id
+        }
+        banner = Banner(message: "Deleted “\(filter.name)”.", kind: .info, actionTitle: "Undo") { [weak self] in
+            self?.undoDeleteSavedFilter()
+        }
+    }
+
+    func undoDeleteSavedFilter() {
+        guard let filter = lastDeletedFilter else { return }
+        savedFilters.add(filter)
+        selectedSavedID = filter.id
+        lastDeletedFilter = nil
+        banner = Banner(message: "Restored “\(filter.name)”.", kind: .info)
+    }
 
     func saveCurrentFilter() {
         var name = searchText.trimmed
@@ -422,137 +453,6 @@ final class AppModel {
 
     // MARK: Overview
 
-    func loadOverview(force: Bool = false) {
-        guard !overview.isScanning else { return }
-        guard force || !overview.hasScanned else { return }
-        overview.isScanning = true
-        let arguments = ["show", "--style", "ndjson", "--no-pager", "--last", "15m",
-                         "--predicate", #"(messageType == "Error" OR messageType == "Fault")"#]
-        Task { [weak self] in
-            guard let self else { return }
-            let result = try? await ProcessRunner.run(executable: "/usr/bin/log", arguments: arguments)
-            let events = await Task.detached(priority: .userInitiated) {
-                LogParser.events(fromJSONLines: result?.output ?? "")
-            }.value
-            self.overview.problemCount = events.count
-            let sorted = events.sorted { $0.date > $1.date }
-            var recent: [LogEvent] = []
-            var seenProcesses = Set<String>()
-            for event in sorted where seenProcesses.insert(event.process).inserted {
-                recent.append(event)
-                if recent.count == 5 { break }
-            }
-            if recent.count < 5 {
-                var seenMessages = Set(recent.map { $0.process + "|" + $0.headline })
-                for event in sorted where !seenProcesses.contains(event.process) {
-                    if seenMessages.insert(event.process + "|" + event.headline).inserted {
-                        recent.append(event)
-                        if recent.count == 5 { break }
-                    }
-                }
-            }
-            self.overview.recentProblems = recent
-            self.overview.scannedAt = .now
-            self.overview.isScanning = false
-            self.overview.hasScanned = true
-            if self.crashes.isEmpty { self.loadCrashes() }
-        }
-    }
-
-    // MARK: Export and diagnostics
-
-    var currentEvents: [LogEvent] {
-        switch sidebar {
-        case .live: filteredLive
-        case .history: filteredHistory
-        case .windows: filteredWindows
-        default: []
-        }
-    }
-
-    func exportCurrentEvents() {
-        let events = currentEvents
-        guard !events.isEmpty else {
-            banner = Banner(message: "There are no events on this page to export.", kind: .error)
-            return
-        }
-        let panel = NSSavePanel()
-        panel.title = "Export Events"
-        panel.nameFieldStringValue = "LogLens Events.csv"
-        panel.allowedContentTypes = [.commaSeparatedText, .json, .plainText]
-        panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        let text: String
-        switch url.pathExtension.lowercased() {
-        case "json": text = EventExporter.json(events)
-        case "txt", "text", "log": text = EventExporter.text(events)
-        default: text = EventExporter.csv(events)
-        }
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            banner = Banner(message: "Exported \(events.count.formatted()) events to \(url.lastPathComponent).", kind: .info)
-        } catch {
-            banner = Banner(message: "Could not export: \(error.localizedDescription)", kind: .error)
-        }
-    }
-
-    func copy(_ event: LogEvent) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(EventExporter.report(event), forType: .string)
-        banner = Banner(message: "Copied the event report.", kind: .info)
-    }
-
-    func copy(_ crash: CrashReport) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(crash.raw, forType: .string)
-        banner = Banner(message: "Copied the crash report.", kind: .info)
-    }
-
-    func saveLogArchive() {
-        let panel = NSSavePanel()
-        panel.title = "Save a Log Archive"
-        panel.nameFieldStringValue = "LogLens \(range.rawValue).logarchive"
-        panel.allowedContentTypes = [UTType(filenameExtension: "logarchive") ?? .data]
-        panel.canCreateDirectories = true
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        isCollectingDiagnostics = true
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let saved = try await Diagnostics.saveLogArchive(range: self.range, to: url)
-                self.banner = Banner(message: "Saved \(saved.lastPathComponent). Open it in History.", kind: .info)
-            } catch {
-                self.banner = Banner(message: "Could not save the log archive: \(error.localizedDescription)", kind: .error)
-            }
-            self.isCollectingDiagnostics = false
-        }
-    }
-
-    func collectSysdiagnose() {
-        guard !isCollectingDiagnostics else { return }
-        isCollectingDiagnostics = true
-        banner = Banner(message: "Collecting a diagnostic report. Approve the administrator prompt, then wait a few minutes…", kind: .info)
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                let path = try await Diagnostics.collectSysdiagnose()
-                self.banner = Banner(message: "Diagnostic report ready: \(path)", kind: .info)
-                Diagnostics.open(AppPaths.desktop)
-            } catch {
-                self.banner = Banner(message: "Diagnostic report failed: \(error.localizedDescription)", kind: .error)
-            }
-            self.isCollectingDiagnostics = false
-        }
-    }
-
-    func reveal(_ url: URL) {
-        NSWorkspace.shared.activateFileViewerSelecting([url])
-    }
-
-    func openConsole() {
-        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Console.app"))
-    }
-
     // MARK: Snapshots
 
     /// Fills every page with realistic data so snapshots show the real layout.
@@ -563,21 +463,41 @@ final class AppModel {
         windowsEvents = DemoData.windowsEvents(now: now)
         windowsImport = WindowsImportSummary(fileName: "Security.evtx", format: "EVTX", date: now,
                                              count: windowsEvents.count, truncated: false)
+        windowsLevelCounts = Dictionary(grouping: windowsEvents, by: \.level).mapValues(\.count)
+        windowsChannels = Dictionary(grouping: windowsEvents, by: \.channel)
+            .map { WindowsChannel(name: $0.key, count: $0.value.count) }
+            .sorted { $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count }
+        windowsLevels = Set(LogLevel.allCases)
+        windowsChannel = ""
         scope = .standard
         savedFilters.seedForSnapshots()
         selectedLiveID = liveEvents.first?.id
         selectedHistoryID = historyEvents.first?.id
         selectedWindowsID = windowsEvents.first?.id
         selectedSavedID = savedFilters.filters.first?.id
-        overview.problemCount = 18
+        let baseProblems = (liveEvents + historyEvents).filter(\.level.isProblem)
+        var demoProblems: [LogEvent] = []
+        for copyIndex in 0..<3 {
+            for event in baseProblems {
+                var copy = event
+                copy.id = UUID()
+                copy.date = event.date.addingTimeInterval(Double(-copyIndex) * 240)
+                demoProblems.append(copy)
+            }
+        }
+        overview.problemCount = demoProblems.count
+        overview.faultCount = demoProblems.filter { $0.level == .fault }.count
+        overview.errorCount = demoProblems.filter { $0.level == .error }.count
+        overview.topIssues = IssueGrouper.groups(from: demoProblems, limit: 6)
         overview.scannedAt = now
-        overview.recentProblems = liveEvents.filter(\.level.isProblem).prefix(5).map { $0 }
         overview.hasScanned = true
         crashes = DemoData.crashes(now: now)
         selectedCrashID = crashes.first?.id
     }
 
     func prepareSnapshot(page: SidebarItem) {
+        // The History shot shows the removable filter chips.
+        processFilter = page == .history ? "Safari" : ""
         switch page {
         case .live: selectedLiveID = liveEvents.first?.id
         case .history: selectedHistoryID = historyEvents.first?.id

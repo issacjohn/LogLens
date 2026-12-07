@@ -22,6 +22,11 @@ struct LogLensApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var holder = ModelHolder()
 
+    private var liveCommandTitle: String {
+        if holder.model.isLive { return "Pause Live Log" }
+        return holder.model.liveEvents.isEmpty ? "Start Live Log" : "Resume Live Log"
+    }
+
     var body: some Scene {
         Window("LogLens", id: "main") {
             ContentView()
@@ -51,7 +56,7 @@ struct LogLensApp: App {
             }
 
             CommandMenu("Logs") {
-                Button(holder.model.isLive ? "Stop Live Log" : "Start Live Log") { holder.model.toggleLive() }
+                Button(liveCommandTitle) { holder.model.toggleLive() }
                     .keyboardShortcut("r")
                 Button("Reload History") { holder.model.loadHistory() }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
@@ -71,6 +76,10 @@ struct LogLensApp: App {
             }
 
             CommandGroup(replacing: .help) {
+                Button("LogLens Help") { holder.model.isHelpPresented = true }
+                    .keyboardShortcut("?")
+                Button("Copy Diagnostic Summary") { holder.model.copyDiagnosticSummary() }
+                Divider()
                 Button("Open Console") { holder.model.openConsole() }
                 Button("Reveal Diagnostic Reports") { holder.model.reveal(AppPaths.userCrashReports) }
             }

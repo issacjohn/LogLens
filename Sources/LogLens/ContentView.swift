@@ -41,6 +41,13 @@ struct ContentView: View {
             for path in paths { open(URL(fileURLWithPath: path)) }
             AppDelegate.pendingFiles.removeAll()
         }
+        .sheet(isPresented: Binding(
+            get: { model.isHelpPresented },
+            set: { model.isHelpPresented = $0 })) {
+            HelpView()
+                .environment(model)
+                .themed()
+        }
     }
 
     private var sidebar: some View {
@@ -61,6 +68,27 @@ struct ContentView: View {
         }
         .listStyle(.sidebar)
         .navigationTitle("LogLens")
+        .safeAreaInset(edge: .bottom) { sidebarFooter }
+    }
+
+    private var sidebarFooter: some View {
+        HStack(spacing: Space.sm) {
+            Button {
+                model.isHelpPresented = true
+            } label: {
+                Label("Help", systemImage: "questionmark.circle")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("Open LogLens Help")
+            Spacer()
+            Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1")")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.sm)
     }
 
     private func row(_ item: SidebarItem, count: Int? = nil) -> some View {

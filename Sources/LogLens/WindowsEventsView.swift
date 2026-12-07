@@ -11,16 +11,26 @@ struct WindowsEventsView: View {
                 controls
                 Divider()
                 HSplitView {
-                    EventTable(events: model.filteredWindows, selection: Binding(
+                    WindowsEventTable(events: model.filteredWindows, selection: Binding(
                         get: { model.selectedWindowsID },
                         set: { model.selectedWindowsID = $0 }),
-                        showEventID: true,
-                        processWidth: 200,
-                        processHeader: "Source")
-                        .frame(minWidth: 480)
+                        emptyMessage: model.windowsLevels.isEmpty
+                            ? "Select at least one level above."
+                            : "No events match the current filters.",
+                        emptyActionTitle: model.windowsLevels.isEmpty ? "Show All Levels" : "Clear Filters",
+                        emptyAction: {
+                            model.windowsLevels = Set(LogLevel.allCases)
+                            model.windowsChannel = ""
+                            model.searchText = ""
+                            model.processFilter = ""
+                            model.subsystemFilter = ""
+                            model.customPredicate = ""
+                        })
+                        .frame(minWidth: 480, maxHeight: .infinity, alignment: .top)
                     detail
-                        .frame(minWidth: 300, idealWidth: 380, maxWidth: 460)
+                        .frame(minWidth: 300, idealWidth: 380, maxWidth: 460, maxHeight: .infinity)
                 }
+                footer
             }
         }
         .overlay {
@@ -46,7 +56,12 @@ struct WindowsEventsView: View {
         ContentUnavailableView {
             Label("Open a Windows Event Log", systemImage: "desktopcomputer")
         } description: {
-            Text("LogLens reads Windows Event Viewer exports on this Mac: .evtx files, or XML, CSV, and JSON exports. Drag one here or choose a file.")
+            VStack(spacing: Space.xs) {
+                Text("LogLens reads Windows Event Viewer exports on this Mac: .evtx files, or XML, CSV, and JSON exports. Drag one here or choose a file.")
+                Text("Nothing is uploaded. The file is read locally.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
         } actions: {
             Button {
                 model.presentWindowsImportPanel()
@@ -54,9 +69,6 @@ struct WindowsEventsView: View {
                 Label("Open Windows Log…", systemImage: "folder")
             }
             .buttonStyle(.borderedProminent)
-            Text("Nothing is uploaded. The file is read locally.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -93,17 +105,12 @@ struct WindowsEventsView: View {
 
                 Spacer(minLength: Space.sm)
 
-                Text("\(model.filteredWindows.count.formatted()) of \(model.windowsEvents.count.formatted())")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-
-                Button(role: .destructive) {
+                Button {
                     model.closeWindowsImport()
                 } label: {
-                    Label("Close", systemImage: "xmark")
+                    Label("Close Log", systemImage: "xmark")
                 }
-                .help("Close this import")
+                .help("Close this import and return to the empty page")
             }
 
             HStack(spacing: Space.sm) {
@@ -120,6 +127,8 @@ struct WindowsEventsView: View {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .help("Clear the search")
+                        .accessibilityLabel("Clear search")
                     }
                 }
                 .padding(.horizontal, Space.sm)
@@ -127,16 +136,21 @@ struct WindowsEventsView: View {
                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .frame(maxWidth: 440)
 
-                Picker("Show", selection: Binding(
-                    get: { model.scope },
-                    set: { model.scope = $0 })) {
-                    ForEach(LogScope.allCases) { scope in
-                        Text(scope.title).tag(scope)
+                if model.windowsChannels.count > 1 {
+                    Picker("Channel", selection: Binding(
+                        get: { model.windowsChannel },
+                        set: { model.windowsChannel = $0 })) {
+                        Text("All Channels").tag("")
+                        ForEach(model.windowsChannels) { channel in
+                            Text("\(channel.name) (\(channel.count.formatted()))").tag(channel.name)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 280)
+                    .help("Show one channel at a time")
                 }
-                .pickerStyle(.menu)
 
-                FilterPopover { }
+                FilterPopover(processLabel: "Source", processPrompt: "csc_zta_agent", showSubsystem: false, showPredicate: false) { }
 
                 Spacer()
 
@@ -148,14 +162,46 @@ struct WindowsEventsView: View {
                     }
                 }
             }
+
+            WindowsLevelChips()
+
+            ActiveFilterChips(processLabel: "Source", showPredicate: false, onChange: { })
         }
         .padding(Space.md)
+    }
+
+    private var footer: some View {
+        HStack(spacing: Space.sm) {
+            Text("\(model.filteredWindows.count.formatted()) of \(model.windowsEvents.count.formatted()) events")
+                .monospacedDigit()
+            if !model.windowsLevels.isEmpty, model.windowsLevels != Set(LogLevel.allCases) {
+                let active = model.windowsLevels
+                    .filter { (model.windowsLevelCounts[$0] ?? 0) > 0 }
+                    .sorted { $0.severity > $1.severity }
+                    .map(\.windowsTitle)
+                if !active.isEmpty {
+                    Text("·")
+                    Text(active.joined(separator: ", "))
+                }
+            }
+            Spacer()
+            if let summary = model.windowsImport {
+                Text("\(summary.format) · imported \(summary.date.formatted(date: .omitted, time: .shortened))")
+            }
+            Text("· Parsed locally")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, Space.md)
+        .padding(.vertical, Space.sm)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
     @ViewBuilder
     private var detail: some View {
         if let event = model.selectedWindowsEvent {
-            EventDetailView(event: event)
+            WindowsEventDetailView(event: event)
         } else {
             ContentUnavailableView(
                 "Select an event",

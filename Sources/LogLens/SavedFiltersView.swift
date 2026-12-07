@@ -10,9 +10,9 @@ struct SavedFiltersView: View {
             Divider()
             HSplitView {
                 list
-                    .frame(minWidth: 260, idealWidth: 300)
+                    .frame(minWidth: 260, idealWidth: 300, maxHeight: .infinity)
                 detail
-                    .frame(minWidth: 340, idealWidth: 440, maxWidth: 520)
+                    .frame(minWidth: 340, idealWidth: 440, maxWidth: 520, maxHeight: .infinity)
             }
         }
         .task { syncDraft() }
@@ -66,14 +66,23 @@ struct SavedFiltersView: View {
             }
             .tag(filter.id)
             .listRowInsets(EdgeInsets(top: 6, leading: Space.sm, bottom: 6, trailing: Space.sm))
+            .contextMenu {
+                Button("Run Filter") { model.applySavedFilter(filter) }
+                Button("Delete", role: .destructive) { model.deleteSavedFilter(filter) }
+            }
+            .accessibilityElement(children: .combine)
         }
         .listStyle(.inset)
         .overlay {
             if model.savedFilters.filters.isEmpty {
-                ContentUnavailableView(
-                    "No Saved Filters",
-                    systemImage: "bookmark",
-                    description: Text("Save a search from Live Logs or History to reuse it here."))
+                ContentUnavailableView {
+                    Label("No Saved Filters", systemImage: "bookmark")
+                } description: {
+                    Text("Save a search from Live Logs or History to reuse it here.")
+                } actions: {
+                    Button("Browse History") { model.sidebar = .history }
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
     }

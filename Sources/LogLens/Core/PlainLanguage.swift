@@ -15,6 +15,10 @@ enum PlainLanguage {
         let haystack = [message, event.process.lowercased(), event.subsystem.lowercased(),
                         event.provider.lowercased(), event.channel.lowercased()].joined(separator: "\n")
 
+        if event.origin == .windows, let explanation = ztnaExplanation(event) {
+            return explanation
+        }
+
         if event.origin == .windows, let explanation = windowsEventExplanation(event) {
             return explanation
         }
@@ -123,6 +127,57 @@ enum PlainLanguage {
     static func explain(crash: CrashReport) -> Explanation {
         Explanation(title: "What this means", body: crash.plainExplanation,
                     symbol: crash.kind.lowercased().contains("panic") ? "bolt.heart" : "exclamationmark.triangle")
+    }
+
+    /// Cisco Secure Client Zero Trust Access logs are common in network
+    /// troubleshooting and put the whole story in one message string.
+    private static func ztnaExplanation(_ event: LogEvent) -> Explanation? {
+        let provider = event.provider.lowercased()
+        let channel = event.channel.lowercased()
+        guard provider.contains("csc_zta")
+                || provider.contains("secure client")
+                || channel.contains("zero trust") else { return nil }
+        let message = event.message.lowercased()
+
+        if message.contains("http_status:400") || message.contains("badrequest_400")
+            || message.contains("statuscode=http_status:400") {
+            return Explanation(
+                title: "The ZTNA gateway rejected the connection",
+                body: "The tunnel reached the gateway and the client certificate was accepted, but the gateway answered HTTP 400 before any application data. That is a server-side deny. Check the Secure Access Access Audit logs with the request-id or traceparent in this message.",
+                symbol: "network.slash")
+        }
+        if message.contains("blocked") || message.contains("proxy-status")
+            || message.contains("extractblockalerts") {
+            return Explanation(
+                title: "The gateway blocked this destination",
+                body: "The gateway denied this TCP destination and the client did not receive a Proxy-Status header explaining why. The tunnel itself is healthy; the decision is server-side. Check the Access Audit log for this user, device, and destination around this time.",
+                symbol: "network.slash")
+        }
+        if message.contains("enroll") {
+            return Explanation(
+                title: "This is an enrollment step",
+                body: "The client is registering the device with the Zero Trust Access service. A successful enrollment is expected before any private resource can open.",
+                symbol: "person.badge.key")
+        }
+        if message.contains("posture") {
+            return Explanation(
+                title: "This is a posture check",
+                body: "The client is reporting device health to the service. A failed posture check can block access even when the tunnel itself is healthy.",
+                symbol: "checkmark.shield")
+        }
+        if message.contains("tls") || message.contains("mtls") || message.contains("certificate") {
+            return Explanation(
+                title: "This is the tunnel security handshake",
+                body: "The client and gateway are checking certificates. A completed handshake means the transport is healthy; a later HTTP 400 is a policy or routing decision, not a TLS failure.",
+                symbol: "lock.shield")
+        }
+        if message.contains("connect") && (message.contains("fail") || message.contains("error")) {
+            return Explanation(
+                title: "A ZTNA connection attempt failed",
+                body: "The tunnel could not complete this request. Compare the time with the Secure Access Access Audit log and the flow database to see whether the gateway rejected it or the client never sent it.",
+                symbol: "network.slash")
+        }
+        return nil
     }
 
     private static func windowsEventExplanation(_ event: LogEvent) -> Explanation? {

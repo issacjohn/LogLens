@@ -17,13 +17,13 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: Space.xxl) {
                 hero
                 stats
+                topIssues
                 quickActions
-                problems
                 recentCrashes
                 footer
             }
             .padding(Space.xl)
-            .frame(maxWidth: 980, alignment: .leading)
+            .frame(maxWidth: 1_000, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
             .gridArea("overview")
         }
@@ -36,20 +36,15 @@ struct OverviewView: View {
 
     private var hero: some View {
         HStack(spacing: Space.lg) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(Palette.accent.gradient)
-                Image(systemName: "text.magnifyingglass")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(Palette.onAccent)
-            }
-            .frame(width: 76, height: 76)
-            .shadow(color: Palette.accent.opacity(0.25), radius: 8, y: 4)
+            AppLogo(size: 76)
 
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("LogLens")
-                    .font(.largeTitle.weight(.bold))
-                Text("See what your Mac is telling you — and open Windows event logs too.")
+                HStack(spacing: Space.sm) {
+                    Text("LogLens")
+                        .font(.largeTitle.weight(.bold))
+                    statusPill
+                }
+                Text("Find what went wrong, without drowning in logs.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
                 Text("\(machineName) · \(osVersion)")
@@ -59,15 +54,46 @@ struct OverviewView: View {
 
             Spacer(minLength: Space.sm)
 
-            if model.isLive {
-                HStack(spacing: Space.xs) {
-                    Circle().fill(.green).frame(width: 8, height: 8) // grid: ok, status dot
-                    Text("Live").font(.callout.weight(.medium))
-                }
-                .padding(.horizontal, Space.md)
-                .padding(.vertical, Space.sm)
-                .background(.background.secondary, in: Capsule())
+            Button {
+                model.toggleLive()
+            } label: {
+                Label(model.isLive ? "Pause Live Log"
+                      : (model.liveEvents.isEmpty ? "Start Live Log" : "Resume Live Log"),
+                      systemImage: model.isLive ? "pause.fill" : "play.fill")
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .help(model.isLive ? "Pause new events (Command-R)" : "Watch problems as they happen (Command-R)")
+
+            Button {
+                model.copyDiagnosticSummary()
+            } label: {
+                Label("Copy Summary", systemImage: "doc.on.doc")
+            }
+            .controlSize(.large)
+            .help("Copy the top issues and recent crashes for a support request")
+        }
+    }
+
+    @ViewBuilder
+    private var statusPill: some View {
+        if model.isLive {
+            StatusPill(text: "Live", color: .green, symbol: "dot.radiowaves.left.and.right")
+        } else if model.overview.isScanning {
+            HStack(spacing: Space.xs) {
+                ProgressView().controlSize(.mini)
+                Text("Scanning")
+            }
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, Space.sm)
+            .padding(.vertical, Space.xs)
+            .background(.background.secondary, in: Capsule())
+        } else if let scannedAt = model.overview.scannedAt {
+            StatusPill(text: "Updated \(scannedAt.formatted(.relative(presentation: .named)))",
+                       color: model.overview.problemCount > 0 ? .orange : .green,
+                       symbol: model.overview.problemCount > 0 ? "exclamationmark.circle" : "checkmark.circle")
+        } else {
+            StatusPill(text: "Ready", color: .secondary, symbol: "circle")
         }
     }
 
@@ -76,7 +102,9 @@ struct OverviewView: View {
             StatCard(
                 title: "Problems",
                 value: model.overview.isScanning ? "…" : model.overview.problemCount.formatted(),
-                caption: model.overview.isScanning ? "Scanning the last 15 minutes" : "Errors and faults in the last 15 minutes",
+                caption: model.overview.isScanning
+                    ? "Scanning the last 15 minutes"
+                    : "\(model.overview.faultCount.formatted()) faults · \(model.overview.errorCount.formatted()) errors in 15m",
                 symbol: "exclamationmark.triangle",
                 tint: .orange,
                 action: { model.showOverviewProblems() })
@@ -92,68 +120,23 @@ struct OverviewView: View {
             StatCard(
                 title: "Windows events",
                 value: model.windowsEvents.isEmpty ? "None" : model.windowsEvents.count.formatted(),
-                caption: model.windowsImport.map { "\($0.fileName) · \($0.format)" } ?? "Open an .evtx, XML, CSV, or JSON export",
+                caption: model.windowsImport.map { "\($0.fileName) · \($0.format)" }
+                    ?? "Open an .evtx, XML, CSV, or JSON export",
                 symbol: "desktopcomputer",
                 tint: .secondary,
-                action: model.windowsEvents.isEmpty ? { model.presentWindowsImportPanel() } : { model.sidebar = .windows })
+                action: model.windowsEvents.isEmpty
+                    ? { model.presentWindowsImportPanel() }
+                    : { model.sidebar = .windows })
         }
     }
 
-    private var quickActions: some View {
-        VStack(alignment: .leading, spacing: Space.md) {
-            SectionLabel(text: "Quick actions")
-            HStack(spacing: Space.md) {
-                Button {
-                    model.toggleLive()
-                } label: {
-                    Label(model.isLive ? "Stop Live Log" : "Start Live Log",
-                          systemImage: model.isLive ? "stop.fill" : "play.fill")
-                        .frame(minWidth: 120)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-
-                Button {
-                    model.presentWindowsImportPanel()
-                } label: {
-                    Label("Open Windows Log", systemImage: "square.and.arrow.down")
-                }
-                .controlSize(.large)
-
-                Button {
-                    model.sidebar = .history
-                } label: {
-                    Label("Browse History", systemImage: "clock.arrow.circlepath")
-                }
-                .controlSize(.large)
-
-                Button {
-                    model.saveLogArchive()
-                } label: {
-                    Label("Save Log Archive", systemImage: "archivebox")
-                }
-                .controlSize(.large)
-
-                Button {
-                    model.collectSysdiagnose()
-                } label: {
-                    if model.isCollectingDiagnostics {
-                        Label("Collecting…", systemImage: "hourglass")
-                    } else {
-                        Label("Collect Diagnostics", systemImage: "stethoscope")
-                    }
-                }
-                .controlSize(.large)
-                .disabled(model.isCollectingDiagnostics)
-            }
-        }
-    }
-
-    private var problems: some View {
+    private var topIssues: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(spacing: Space.sm) {
-                SectionLabel(text: "Recent problems")
-                if model.overview.isScanning { ProgressView().controlSize(.small) }
+                SectionLabel(text: "Top issues")
+                if model.overview.isScanning && !model.overview.topIssues.isEmpty {
+                    ProgressView().controlSize(.mini)
+                }
                 Spacer()
                 Button {
                     model.loadOverview(force: true)
@@ -161,51 +144,99 @@ struct OverviewView: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.plain)
-                .help("Scan the last hour again")
+                .help("Scan the last 15 minutes again")
                 .disabled(model.overview.isScanning)
-                if !model.overview.recentProblems.isEmpty {
-                    Button("Show in History") { model.showOverviewProblems() }
-                        .buttonStyle(.link)
-                }
+                .accessibilityLabel("Scan again")
+
+                Button("View all problems") { model.showOverviewProblems() }
+                    .buttonStyle(.link)
             }
+
+            Text("Grouped by app and message, most frequent first. Click one to narrow History.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             VStack(spacing: 0) {
-                if model.overview.isScanning && model.overview.recentProblems.isEmpty {
+                if model.overview.isScanning && model.overview.topIssues.isEmpty {
                     HStack(spacing: Space.sm) {
                         ProgressView().controlSize(.small)
-                        Text("Reading the last hour of errors and faults…")
+                        Text("Reading the last 15 minutes of errors and faults…")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                     .padding(Space.lg)
-                } else if model.overview.recentProblems.isEmpty {
-                    HStack(spacing: Space.sm) {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-                        Text(model.overview.hasScanned
-                             ? "No errors or faults in the last hour."
-                             : "Scanning the last hour…")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else if model.overview.topIssues.isEmpty {
+                    HStack(spacing: Space.md) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.title2)
+                            .foregroundStyle(.green)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.overview.hasScanned ? "No errors or faults in the last 15 minutes" : "Ready to scan")
+                                .font(.callout.weight(.medium))
+                            Text("That is the quiet we like to see.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Scan again") { model.loadOverview(force: true) }
+                            .disabled(model.overview.isScanning)
                     }
                     .padding(Space.lg)
                 } else {
-                    ForEach(Array(model.overview.recentProblems.enumerated()), id: \.element.id) { index, event in
-                        Button {
-                            model.showOverviewProblem(event)
-                        } label: {
-                            EventRow(event: event)
-                                .padding(.horizontal, Space.md)
-                                .padding(.vertical, Space.xs)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        if index < model.overview.recentProblems.count - 1 {
-                            Divider().padding(.leading, Space.md)
+                    ForEach(Array(model.overview.topIssues.enumerated()), id: \.element.id) { index, issue in
+                        IssueRow(issue: issue)
+                        if index < model.overview.topIssues.count - 1 {
+                            Divider().padding(.leading, Space.xxl)
                         }
                     }
                 }
             }
             .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator)
+            }
+        }
+    }
+
+    private var quickActions: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            SectionLabel(text: "Quick actions")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 236), spacing: Space.md)],
+                      spacing: Space.md) {
+                ActionTile(
+                    title: model.isLive ? "Pause Live Log" : (model.liveEvents.isEmpty ? "Start Live Log" : "Resume Live Log"),
+                    subtitle: model.isLive ? "Stop new events; your list stays" : "Watch problems as they happen",
+                    symbol: model.isLive ? "pause.fill" : "play.fill",
+                    action: { model.toggleLive() })
+
+                ActionTile(title: "Open Windows Log",
+                           subtitle: "Read .evtx, XML, CSV, or JSON",
+                           symbol: "square.and.arrow.down",
+                           action: { model.presentWindowsImportPanel() })
+
+                ActionTile(title: "Browse History",
+                           subtitle: "Look back at a time range",
+                           symbol: "clock.arrow.circlepath",
+                           action: { model.sidebar = .history })
+
+                ActionTile(title: "Save Log Archive",
+                           subtitle: "Collect logs you can reopen",
+                           symbol: "archivebox",
+                           action: { model.saveLogArchive() })
+
+                ActionTile(title: "Collect Diagnostics",
+                           subtitle: "Full sysdiagnose for support",
+                           symbol: "stethoscope",
+                           isBusy: model.isCollectingDiagnostics,
+                           action: { model.collectSysdiagnose() })
+                    .disabled(model.isCollectingDiagnostics)
+
+                ActionTile(title: "Copy Summary",
+                           subtitle: "Top issues and crashes as text",
+                           symbol: "doc.on.doc",
+                           action: { model.copyDiagnosticSummary() })
+            }
         }
     }
 
@@ -221,11 +252,17 @@ struct OverviewView: View {
             }
             VStack(spacing: 0) {
                 if model.crashes.isEmpty {
-                    Text(model.isCrashLoading ? "Reading crash reports…" : "No crash reports on this Mac.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(Space.lg)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: model.isCrashLoading ? "hourglass" : "checkmark.seal.fill")
+                            .foregroundStyle(model.isCrashLoading ? Color.secondary : Color.green)
+                        Text(model.isCrashLoading ? "Reading crash reports…" : "No crash reports on this Mac.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Refresh") { model.loadCrashes() }
+                            .disabled(model.isCrashLoading)
+                    }
+                    .padding(Space.lg)
                 } else {
                     ForEach(Array(model.crashes.prefix(3).enumerated()), id: \.element.id) { index, crash in
                         Button {
@@ -243,6 +280,9 @@ struct OverviewView: View {
                                 Text(crash.date, format: .dateTime.month(.abbreviated).day().hour().minute())
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, Space.md)
                             .padding(.vertical, Space.sm)
@@ -264,9 +304,95 @@ struct OverviewView: View {
         HStack(spacing: Space.xs) {
             Image(systemName: "lock.shield")
             Text("LogLens reads logs on this Mac and never uploads them.")
+            Spacer()
+            Button("Help") { model.isHelpPresented = true }
+                .buttonStyle(.link)
         }
         .font(.caption)
         .foregroundStyle(.tertiary)
         .padding(.top, Space.sm)
     }
 }
+
+private struct StatusPill: View {
+    let text: String
+    let color: Color
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+            Text(text)
+        }
+        .font(.caption.weight(.medium))
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs)
+        .background(.background.secondary, in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct IssueRow: View {
+    @Environment(AppModel.self) private var model
+    let issue: IssueGroup
+    @StateObject private var hover = HoverState()
+
+    var body: some View {
+        Button {
+            model.showIssue(issue)
+        } label: {
+            HStack(alignment: .top, spacing: Space.md) {
+                ZStack {
+                    Circle().fill(issue.level.color.opacity(0.14))
+                    Image(systemName: issue.level.symbol)
+                        .font(.callout)
+                        .foregroundStyle(issue.level.color)
+                }
+                .frame(width: 32, height: 32)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Space.sm) {
+                        Text(issue.process)
+                            .font(.callout.weight(.semibold))
+                            .lineLimit(1)
+                        Text(issue.level.title)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(issue.level.color)
+                        Spacer(minLength: Space.xs)
+                        Text(issue.count.formatted())
+                            .font(.caption.monospacedDigit())
+                            .padding(.horizontal, Space.sm)
+                            .padding(.vertical, 1)
+                            .background(issue.level.color.opacity(0.12), in: Capsule())
+                        Image(systemName: "chevron.right")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    Text(issue.sample)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Last seen \(issue.lastSeenText)")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.horizontal, Space.md)
+            .padding(.vertical, Space.sm)
+            .background(hover.isHovering ? Color.primary.opacity(0.04) : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.isHovering = $0 }
+        .help("Show \(issue.process) in History")
+        .contextMenu {
+            Button("Show in History") { model.showIssue(issue) }
+            Button("Copy Issue") { model.copyIssue(issue) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(issue.process), \(issue.level.title), \(issue.count) events. \(issue.sample)")
+    }
+}
+

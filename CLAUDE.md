@@ -96,10 +96,19 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
 
 - `WindowsLogImporter` handles `.evtx`, Event Viewer XML, CSV, `evtx_dump` JSONL,
   Winlogbeat JSON, and generic JSON.
+- `WindowsEventsView` is the Event Viewer-style workspace:
+  `WindowsLevelChips` (counts + multi-select), a channel picker for multi-channel
+  files, `WindowsEventTable` (LazyVStack; do not switch it back to a selected
+  `List` — the AppKit table logs a reentrant-reload warning on large imports),
+  and `WindowsEventDetailView` with General / Details / Raw tabs.
+- `windowsLevels`, `windowsLevelCounts`, and `windowsChannel` are separate from
+  the macOS `scope`; do not filter Windows events with `LogScope`.
+- Large imports default to errors + warnings; Information stays one chip away.
 - `.etl` is deliberately unsupported; show the user a clear error.
 - Remote/live Windows collection is out of scope; import exports instead.
 - The bundled parser is Apache-2.0. Keep `THIRD_PARTY_NOTICES.md` and
   `Vendor/evtx_dump-LICENSE.txt` when updating it.
+- Never commit diagnostic logs from users. Test files stay outside the repo.
 
 ## Git
 

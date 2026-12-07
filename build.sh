@@ -44,6 +44,8 @@ chmod +x "$app/Contents/Resources/evtx_dump"
 if [[ -f "$here/fixtures/sample-security.evtx" ]]; then
   cp "$here/fixtures/sample-security.evtx" "$app/Contents/Resources/sample-security.evtx"
 fi
+cp "$here/Vendor/evtx_dump-LICENSE.txt" "$app/Contents/Resources/evtx_dump-LICENSE.txt"
+cp "$here/THIRD_PARTY_NOTICES.md" "$app/Contents/Resources/THIRD_PARTY_NOTICES.md"
 sed -e "s/__BUILD__/$(date +%Y%m%d%H%M)/" "$here/Info.plist.in" > "$app/Contents/Info.plist"
 
 # The icon. With Xcode's actool, compile Icon/AppIcon.icon (Liquid Glass).

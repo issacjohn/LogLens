@@ -55,6 +55,28 @@ struct CrashReport: Identifiable, Hashable, Sendable {
         Self.dateFormatter.string(from: date)
     }
 
+    /// A readable report for support. The raw JSON stays in `raw`.
+    var reportText: String {
+        var lines = [
+            "\(appName) — \(kind)",
+            "Date: \(dateText)",
+        ]
+        if !bundleID.isEmpty { lines.append("Bundle: \(bundleID)") }
+        if !version.isEmpty { lines.append("Version: \(version)") }
+        if !osVersion.isEmpty { lines.append("System: \(osVersion)") }
+        if !exceptionType.isEmpty { lines.append("Exception: \(exceptionType)") }
+        if !termination.isEmpty { lines.append("Termination: \(termination)") }
+        if !summary.isEmpty, summary != kind { lines.append("Summary: \(summary)") }
+        if !frames.isEmpty {
+            lines.append("")
+            lines.append("Top frames:")
+            lines.append(contentsOf: frames.map { "  \($0)" })
+        }
+        lines.append("")
+        lines.append("Report: \(url.path)")
+        return lines.joined(separator: "\n")
+    }
+
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

@@ -12,7 +12,12 @@ struct EventDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.lg) {
                 header
-                if !event.bodyText.isEmpty {
+                if event.origin == .windows {
+                    Text(event.message.isEmpty ? "No message text." : event.message)
+                        .font(.body)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if !event.bodyText.isEmpty {
                     Text(event.bodyText)
                         .font(.body)
                         .textSelection(.enabled)
@@ -33,8 +38,17 @@ struct EventDetailView: View {
                 eventData
                 if model.advanced { rawSection }
 
-                HStack {
+                HStack(spacing: Space.sm) {
                     CopyButton(help: "Copy this event as plain text") { model.copy(event) }
+                    Button {
+                        model.focus(on: event)
+                    } label: {
+                        Label(event.origin == .windows ? "Show Source" : "Show Process",
+                              systemImage: "line.3.horizontal.decrease")
+                    }
+                    .help(event.origin == .windows
+                          ? "Filter this import to the same source"
+                          : "Open History filtered to this app")
                     Spacer()
                     Text(event.origin.title)
                         .font(.caption)
@@ -58,13 +72,23 @@ struct EventDetailView: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
-            Text(event.titleText)
-                .font(.title3.weight(.semibold))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(event.displayProcess)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            if event.origin == .windows {
+                Text(event.displayProcess)
+                    .font(.title3.weight(.semibold))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Event \(event.eventID.map(String.init) ?? "?") · \(event.channel)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(event.titleText)
+                    .font(.title3.weight(.semibold))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(event.displayProcess)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -99,9 +123,17 @@ struct EventDetailView: View {
         }
     }
 
+    private var showsEventData: Bool {
+        if event.eventData.count == 1, let only = event.eventData.first,
+           only.name == "Data", only.value == event.message {
+            return false
+        }
+        return !event.eventData.isEmpty
+    }
+
     @ViewBuilder
     private var eventData: some View {
-        if !event.eventData.isEmpty {
+        if showsEventData {
             VStack(alignment: .leading, spacing: Space.sm) {
                 SectionLabel(text: "Event data")
                 Grid(alignment: .leading, horizontalSpacing: Space.lg, verticalSpacing: Space.sm) {

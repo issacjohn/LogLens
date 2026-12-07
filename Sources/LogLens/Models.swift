@@ -241,6 +241,13 @@ enum LogScope: String, Codable, CaseIterable, Identifiable, Sendable {
     var includeDebug: Bool { self == .everything }
 }
 
+/// One channel (log name) in an imported Windows file, with its event count.
+struct WindowsChannel: Identifiable, Hashable, Sendable {
+    var name: String
+    var count: Int
+    var id: String { name }
+}
+
 /// A named search people can reuse. Stored as JSON in Application Support.
 struct SavedFilter: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()

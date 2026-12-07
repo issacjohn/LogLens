@@ -36,6 +36,19 @@ enum Snapshot {
                     capture(to: "\(dir)/\(page.rawValue)-\(mode).png")
                 }
             }
+            if only == nil || only?.contains("help") == true {
+                model.isHelpPresented = true
+                try? await Task.sleep(for: .seconds(1))
+                let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
+                let sheet = main?.attachedSheet ?? NSApp.windows.first { $0.isVisible && $0.isSheet }
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    try? await Task.sleep(for: .seconds(0.6))
+                    capture(to: "\(dir)/help-\(mode).png", window: sheet)
+                }
+                model.isHelpPresented = false
+                try? await Task.sleep(for: .seconds(0.6))
+            }
             if only == nil || only?.contains("settings") == true {
                 let main = NSApp.windows.first { $0.canBecomeMain && !$0.isSheet }
                 openSettings()
@@ -78,8 +91,6 @@ enum Snapshot {
         let isMain = window.identifier?.rawValue == "main" || window.title == "LogLens"
         if isMain {
             window.setContentSize(NSSize(width: 1320, height: 820))
-        } else if window.frame.width < 900 || window.frame.height < 600 {
-            window.setContentSize(NSSize(width: 1320, height: 820))
         }
         window.makeKeyAndOrderFront(nil)
         let size = window.contentView?.bounds.size ?? .zero
@@ -97,7 +108,9 @@ enum Snapshot {
                 // a Dock-sized thumbnail instead of the window pixels.
                 if let image = NSImage(contentsOfFile: path),
                    image.size.width >= window.frame.width * 0.8,
-                   image.size.height >= window.frame.height * 0.8 {
+                   image.size.height >= window.frame.height * 0.8,
+                   image.size.width <= window.frame.width * 1.6,
+                   image.size.height <= window.frame.height * 1.6 {
                     print("SNAPSHOT \(path)")
                     return
                 }

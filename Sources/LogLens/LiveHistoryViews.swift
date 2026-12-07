@@ -11,10 +11,12 @@ struct LiveLogsView: View {
                 EventTable(events: model.filteredLive, selection: Binding(
                     get: { model.selectedLiveID },
                     set: { model.selectedLiveID = $0 }),
-                    emptyMessage: "Press Start, or adjust the filters.")
-                    .frame(minWidth: 480)
+                    emptyMessage: liveEmptyMessage,
+                    emptyActionTitle: liveEmptyActionTitle,
+                    emptyAction: liveEmptyAction)
+                    .frame(minWidth: 480, maxHeight: .infinity, alignment: .top)
                 detail
-                    .frame(minWidth: 300, idealWidth: 380, maxWidth: 460)
+                    .frame(minWidth: 300, idealWidth: 380, maxWidth: 460, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -29,10 +31,10 @@ struct LiveLogsView: View {
                 Button {
                     model.toggleLive()
                 } label: {
-                    Label(model.isLive ? "Stop" : "Start", systemImage: model.isLive ? "stop.fill" : "play.fill")
+                    Label(liveActionTitle, systemImage: model.isLive ? "pause.fill" : "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .help(model.isLive ? "Stop streaming (Command-R)" : "Start streaming (Command-R)")
+                .help(model.isLive ? "Pause the stream (Command-R)" : "\(liveActionTitle) (Command-R)")
 
                 status
 
@@ -55,7 +57,7 @@ struct LiveLogsView: View {
                 }
                 .help("Save this filter (Command-D)")
                 .disabled(model.searchText.trimmed.isEmpty && model.processFilter.trimmed.isEmpty
-                          && model.subsystemFilter.trimmed.isEmpty)
+                          && model.subsystemFilter.trimmed.isEmpty && model.customPredicate.trimmed.isEmpty)
 
                 Button {
                     model.clearLive()
@@ -65,8 +67,41 @@ struct LiveLogsView: View {
                 .help("Clear the live log (Command-K)")
                 .disabled(model.liveEvents.isEmpty)
             }
+
+            ActiveFilterChips(onChange: { model.restartLiveIfNeeded() })
         }
         .padding(Space.md)
+    }
+
+    private var liveActionTitle: String {
+        if model.isLive { return "Pause" }
+        return model.liveEvents.isEmpty ? "Start" : "Resume"
+    }
+
+    private var liveEmptyMessage: String {
+        if model.liveEvents.isEmpty { return "Press Start to watch new events." }
+        if !model.isLive { return "Paused. Resume to record new events." }
+        return "No events match the current filters."
+    }
+
+    private var liveEmptyActionTitle: String? {
+        if model.liveEvents.isEmpty { return "Start Live Log" }
+        return model.isLive ? "Clear Filters" : "Resume Live Log"
+    }
+
+    private var liveEmptyAction: (() -> Void)? {
+        if model.liveEvents.isEmpty || !model.isLive {
+            return { model.startLive() }
+        }
+        return { clearFilters() }
+    }
+
+    private func clearFilters() {
+        model.searchText = ""
+        model.processFilter = ""
+        model.subsystemFilter = ""
+        model.customPredicate = ""
+        model.restartLiveIfNeeded()
     }
 
     private var searchField: some View {
@@ -95,7 +130,7 @@ struct LiveLogsView: View {
     }
 
     private var scopePicker: some View {
-        Picker("Show", selection: Binding(
+        Picker("Detail", selection: Binding(
             get: { model.scope },
             set: { model.scope = $0 })) {
             ForEach(LogScope.allCases) { scope in
@@ -109,14 +144,16 @@ struct LiveLogsView: View {
     private var status: some View {
         HStack(spacing: Space.xs) {
             Circle()
-                .fill(model.isLive ? Color.green : Color.secondary)
+                .fill(model.isLive ? Color.green : (model.liveEvents.isEmpty ? Color.secondary : Color.orange))
                 .frame(width: 8, height: 8) // grid: ok, a status dot
             Text(model.isLive ? "Live" : (model.liveEvents.isEmpty ? "Not started" : "Paused"))
                 .font(.callout.weight(.medium))
                 .foregroundStyle(model.isLive ? .primary : .secondary)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(model.isLive ? "Live logging is running" : "Live logging is stopped")
+        .accessibilityLabel(model.isLive ? "Live logging is running"
+                            : (model.liveEvents.isEmpty ? "Live logging is stopped" : "Live logging is paused"))
+        .help(model.isLive ? "New events are arriving" : "Paused. Resume to record new events.")
     }
 
     private var countText: String {
@@ -151,10 +188,16 @@ struct HistoryView: View {
                     get: { model.selectedHistoryID },
                     set: { model.selectedHistoryID = $0 }),
                     isLoading: model.isHistoryLoading,
-                    emptyMessage: "Press Show with a wider range, or adjust the filters.")
-                    .frame(minWidth: 480)
+                    emptyMessage: model.historyEvents.isEmpty
+                        ? "Press Show to read the selected time range."
+                        : "No events match the current filters.",
+                    emptyActionTitle: model.historyEvents.isEmpty ? "Run Query" : "Clear Filters",
+                    emptyAction: model.historyEvents.isEmpty
+                        ? { model.loadHistory() }
+                        : { clearFilters() })
+                    .frame(minWidth: 480, maxHeight: .infinity, alignment: .top)
                 detail
-                    .frame(minWidth: 300, idealWidth: 380, maxWidth: 460)
+                    .frame(minWidth: 300, idealWidth: 380, maxWidth: 460, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let duration = model.historyDuration {
@@ -193,6 +236,7 @@ struct HistoryView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Close the archive")
+                        .accessibilityLabel("Close archive")
                     }
                     .font(.callout)
                     .padding(.horizontal, Space.sm)
@@ -208,6 +252,7 @@ struct HistoryView: View {
                     }
                     .pickerStyle(.menu)
                     .frame(width: 168)
+                    .help("How far back to search")
                 }
 
                 Button {
@@ -246,7 +291,8 @@ struct HistoryView: View {
                     Label("Save", systemImage: "bookmark")
                 }
                 .help("Save this filter (Command-D)")
-                .disabled(model.searchText.trimmed.isEmpty)
+                .disabled(model.searchText.trimmed.isEmpty && model.processFilter.trimmed.isEmpty
+                          && model.subsystemFilter.trimmed.isEmpty && model.customPredicate.trimmed.isEmpty)
 
                 Button {
                     model.presentOpenArchivePanel()
@@ -255,8 +301,18 @@ struct HistoryView: View {
                 }
                 .help("Open a .logarchive saved by Console or LogLens")
             }
+
+            ActiveFilterChips(onChange: { model.loadHistory() })
         }
         .padding(Space.md)
+    }
+
+    private func clearFilters() {
+        model.searchText = ""
+        model.processFilter = ""
+        model.subsystemFilter = ""
+        model.customPredicate = ""
+        model.loadHistory()
     }
 
     private var searchField: some View {
@@ -283,7 +339,7 @@ struct HistoryView: View {
     }
 
     private var scopePicker: some View {
-        Picker("Show", selection: Binding(
+        Picker("Detail", selection: Binding(
             get: { model.scope },
             set: { model.scope = $0 })) {
             ForEach(LogScope.allCases) { scope in

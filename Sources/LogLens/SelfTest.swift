@@ -33,6 +33,9 @@ enum SelfTest {
             checkDateParsing()
             checkLocalizedCSV()
             checkScopesAndNames()
+            checkIssueGrouping()
+            checkDiagnosticSummary()
+            checkWindowsFilters()
 
             let realReports = await CrashReportLoader.load()
             if let first = realReports.first {
@@ -184,6 +187,8 @@ enum SelfTest {
         check("crash keeps termination", report?.termination == "Segmentation fault", report?.termination ?? "nil")
         check("crash resolves a frame", report?.frames.first?.contains("Example") == true)
         check("crash has plain explanation", report?.plainExplanation.isEmpty == false)
+        check("crash summary text names the app", report?.reportText.contains("Example") == true)
+        check("crash summary text includes a frame", report?.reportText.contains("main") == true)
     }
 
     private static func checkPlainLanguage() {
@@ -202,6 +207,21 @@ enum SelfTest {
 
         let quiet = LogEvent(date: .now, level: .info, process: "mDNSResponder", message: "Query returned 1 answer")
         check("normal info has no scary advice", PlainLanguage.explain(quiet) == nil)
+
+        var zta = LogEvent(date: .now, level: .error, process: "csc_zta_agent",
+                           message: "http connect failed with statusCode=http_status:400 for stream=113")
+        zta.origin = .windows
+        zta.provider = "csc_zta_agent"
+        zta.channel = "Cisco Secure Client - Zero Trust Access"
+        check("ZTNA 400 gets a specific explanation",
+              PlainLanguage.explain(zta)?.title == "The ZTNA gateway rejected the connection",
+              PlainLanguage.explain(zta)?.title ?? "nil")
+
+        var blocked = zta
+        blocked.message = "NotificationHandler: No Proxy-Status header for blocked TCP destination [10.16.185.118]:25000"
+        check("ZTNA block gets a specific explanation",
+              PlainLanguage.explain(blocked)?.title == "The gateway blocked this destination",
+              PlainLanguage.explain(blocked)?.title ?? "nil")
     }
 
     private static func checkExports() {
@@ -258,6 +278,55 @@ enum SelfTest {
 
         let hidden = LogEvent(date: .now, level: .error, process: "duetexpertd", message: "<private>")
         check("hidden values get a readable row", hidden.headline == "Details hidden by macOS")
+    }
+
+    private static func checkIssueGrouping() {
+        let now = Date()
+        var first = LogEvent(date: now, level: .error, process: "Safari",
+                             message: "Failed to load resource 12345")
+        first.origin = .macOS
+        var second = LogEvent(date: now.addingTimeInterval(-30), level: .error, process: "Safari",
+                              message: "Failed to load resource 67890")
+        second.origin = .macOS
+        var other = LogEvent(date: now, level: .error, process: "Mail",
+                             message: "Connection timed out at /Users/example/file")
+        other.origin = .macOS
+
+        let groups = IssueGrouper.groups(from: [first, second, other], limit: 5)
+        check("issue grouping merges variable numbers", groups.first?.count == 2, "\(groups.first?.count ?? 0)")
+        check("issue grouping keeps apps apart", groups.count == 2, "\(groups.count)")
+        check("issue signature removes paths",
+              IssueGrouper.signature(for: other.message).contains("<path>"),
+              IssueGrouper.signature(for: other.message))
+    }
+
+    private static func checkWindowsFilters() {
+        let model = AppModel()
+        var error = LogEvent(date: .now, level: .error, process: "csc_zta_agent", message: "blocked")
+        error.origin = .windows
+        error.provider = "csc_zta_agent"
+        error.channel = "System"
+        var info = LogEvent(date: .now, level: .info, process: "csc_zta_agent", message: "started")
+        info.origin = .windows
+        info.provider = "csc_zta_agent"
+        info.channel = "Security"
+        model.windowsEvents = [error, info]
+        model.windowsLevels = [.error]
+        check("windows level chips filter the list", model.filteredWindows.count == 1)
+        model.windowsLevels = Set(LogLevel.allCases)
+        model.windowsChannel = "Security"
+        check("windows channel picker filters the list", model.filteredWindows.first?.channel == "Security")
+    }
+
+    private static func checkDiagnosticSummary() {
+        let model = AppModel()
+        model.overview.problemCount = 5
+        model.overview.faultCount = 1
+        model.overview.errorCount = 4
+        model.overview.topIssues = []
+        let summary = model.diagnosticSummary
+        check("diagnostic summary counts problems", summary.contains("Problems: 5 (1 faults, 4 errors)"), summary)
+        check("diagnostic summary handles no issues", summary.contains("Top issues: none."))
     }
 
     private static func check(_ name: String, _ ok: Bool, _ detail: String = "") {

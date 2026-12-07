@@ -9,9 +9,9 @@ struct CrashesView: View {
             Divider()
             HSplitView {
                 list
-                    .frame(minWidth: 300, idealWidth: 340)
+                    .frame(minWidth: 300, idealWidth: 340, maxHeight: .infinity)
                 detail
-                    .frame(minWidth: 340, idealWidth: 440, maxWidth: 520)
+                    .frame(minWidth: 340, idealWidth: 440, maxWidth: 520, maxHeight: .infinity)
             }
         }
         .task {
@@ -79,10 +79,14 @@ struct CrashesView: View {
         .listStyle(.inset)
         .overlay {
             if model.filteredCrashes.isEmpty && !model.isCrashLoading {
-                ContentUnavailableView(
-                    "No Crash Reports",
-                    systemImage: "checkmark.seal",
-                    description: Text("macOS has not saved a crash report that matches this search."))
+                ContentUnavailableView {
+                    Label("No Crash Reports", systemImage: "checkmark.seal")
+                } description: {
+                    Text("macOS has not saved a crash report that matches this search.")
+                } actions: {
+                    Button("Refresh") { model.loadCrashes() }
+                        .disabled(model.isCrashLoading)
+                }
             }
         }
     }
@@ -101,6 +105,7 @@ struct CrashesView: View {
 }
 
 private struct CrashRow: View {
+    @Environment(AppModel.self) private var model
     let crash: CrashReport
 
     private var symbol: String {
@@ -147,6 +152,11 @@ private struct CrashRow: View {
             }
         }
         .contentShape(Rectangle())
+        .contextMenu {
+            Button("Copy Summary") { model.copy(crash) }
+            Button("Reveal in Finder") { model.reveal(crash.url) }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -170,8 +180,14 @@ private struct CrashDetailView: View {
                 details
                 if !crash.frames.isEmpty { frames }
                 raw
-                HStack {
-                    CopyButton(help: "Copy the full crash report") { model.copy(crash) }
+                HStack(spacing: Space.sm) {
+                    CopyButton(help: "Copy a readable crash summary") { model.copy(crash) }
+                    Button {
+                        model.copyRaw(crash)
+                    } label: {
+                        Label("Copy Raw", systemImage: "doc.plaintext")
+                    }
+                    .help("Copy the original crash report text")
                     Button {
                         model.reveal(crash.url)
                     } label: {
