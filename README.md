@@ -87,7 +87,7 @@ Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It ad
 
 Download `dist/LogLens-0.1.1.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
 
-The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the app has no network features.
+The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the only network request is the optional update check.
 
 To rebuild the DMG yourself: `tools/package.sh`.
 
