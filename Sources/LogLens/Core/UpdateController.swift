@@ -307,7 +307,11 @@ enum UpdateInstaller {
         APPLESCRIPT
           /usr/bin/xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null || true
         fi
-        /usr/bin/open "$TARGET" || true
+        /usr/bin/open "$TARGET" >/dev/null 2>&1 || true
+        /bin/sleep 1
+        if ! /usr/bin/pgrep -x LogLens >/dev/null 2>&1; then
+          /usr/bin/nohup "$TARGET/Contents/MacOS/LogLens" >/dev/null 2>&1 &
+        fi
         /bin/rm -rf \(workQ)
         """
     }

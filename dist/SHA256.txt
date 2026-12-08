@@ -1,1 +1,1 @@
-0d3e1ab94f3b49c5a3b1bbfae2145160acdde8eaa5b2b619784a52ad1151404e  LogLens-0.1.1.dmg
+6d7743a60c6a3531a0970af9fc4e06c6fa495a0a46accbdfecc6cc84d1049031  LogLens-0.1.1.dmg
