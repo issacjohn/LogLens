@@ -1,0 +1,8 @@
+{
+  "version": "0.1.1",
+  "tag": "v0.1.1",
+  "dmg": "https://github.com/issacjohn/LogLens/releases/download/v0.1.1/LogLens-0.1.1.dmg",
+  "sha256": "https://github.com/issacjohn/LogLens/releases/download/v0.1.1/SHA256.txt",
+  "release": "https://github.com/issacjohn/LogLens/releases/tag/v0.1.1",
+  "notes": "Faster Windows event navigation and in-app updates.\n\n- Check for Updates in the app menu and Settings, with an automatic check at launch.\n- LogLens downloads the signed DMG, verifies its SHA-256, installs it, and reopens.\n- Windows events render a 2,000-row page with Show More, so switching Error / Warning / Information is instant.\n- Native table with resizable columns and arrow-key selection; resizable event details.\n- Cached filters and faster local search."
+}

@@ -96,6 +96,7 @@ final class UpdateController {
             phase = .upToDate
             return nil
         } catch {
+            NSLog("LogLens: update check failed: %@", error.localizedDescription)
             phase = .failed(error.localizedDescription)
             return nil
         }
@@ -133,60 +134,41 @@ final class UpdateController {
         }
     }
 
-    // MARK: GitHub
+    // MARK: Release feed
 
-    private struct GitHubRelease: Decodable {
-        struct Asset: Decodable {
-            var name: String
-            var browserDownloadURL: String
-            var size: Int?
-            enum CodingKeys: String, CodingKey {
-                case name
-                case browserDownloadURL = "browser_download_url"
-                case size
-            }
-        }
-        var tagName: String
-        var name: String?
-        var body: String?
-        var htmlURL: String
-        var assets: [Asset]
-        enum CodingKeys: String, CodingKey {
-            case tagName = "tag_name"
-            case name
-            case body
-            case htmlURL = "html_url"
-            case assets
-        }
+    private struct ReleaseFeed: Decodable {
+        var version: String?
+        var tag: String?
+        var dmg: String?
+        var sha256: String?
+        var release: String?
+        var notes: String?
     }
 
     private func fetchLatest() async throws -> UpdateInfo {
-        guard let url = URL(string: "https://api.github.com/repos/\(repository)/releases/latest") else {
+        guard let url = URL(string: "https://raw.githubusercontent.com/\(repository)/main/version.json") else {
             throw UpdateError.badResponse
         }
         var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("LogLens/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw UpdateError.badResponse }
-        if http.statusCode == 404 { throw UpdateError.noRelease }
-        guard http.statusCode == 200 else { throw UpdateError.badResponse }
-
-        let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
-        guard let version = Self.version(from: release.tagName) else { throw UpdateError.noRelease }
-        guard let dmgAsset = release.assets.first(where: { $0.name.lowercased().hasSuffix(".dmg") }),
-              let dmgURL = URL(string: dmgAsset.browserDownloadURL) else {
-            throw UpdateError.noDownload
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw UpdateError.badResponse
         }
-        let shaURL = release.assets
-            .first(where: { $0.name.caseInsensitiveCompare("SHA256.txt") == .orderedSame })
-            .flatMap { URL(string: $0.browserDownloadURL) }
-        let releaseURL = URL(string: release.htmlURL)
-            ?? URL(string: "https://github.com/\(repository)/releases")!
-
-        return UpdateInfo(version: version, tag: release.tagName,
-                          notes: release.body ?? "", releaseURL: releaseURL,
-                          dmgURL: dmgURL, shaURL: shaURL)
+        let feed = try JSONDecoder().decode(ReleaseFeed.self, from: data)
+        guard let version = feed.version?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !version.isEmpty,
+              let dmgURL = feed.dmg.flatMap(URL.init(string:)),
+              let releaseURL = feed.release.flatMap(URL.init(string:)) else {
+            throw UpdateError.noRelease
+        }
+        return UpdateInfo(version: version,
+                          tag: feed.tag ?? "v\(version)",
+                          notes: feed.notes ?? "",
+                          releaseURL: releaseURL,
+                          dmgURL: dmgURL,
+                          shaURL: feed.sha256.flatMap(URL.init(string:)))
     }
 
     // MARK: Version and checksum
