@@ -61,6 +61,7 @@ The page is built for the way people actually troubleshoot Windows logs:
 - **Level chips** with live counts: All, Critical, Error, Warning, Information, Verbose. Large trace logs open with errors and warnings selected; the import banner offers **Show All**, or turn Information back on when you need the full story.
 - **Channel picker** when a file contains more than one log.
 - **General / Details / Raw** tabs in the detail pane, like the event properties dialog: the message and a plain explanation, the named EventData fields, or the raw record.
+- **Native table** with **resizable columns**; **↑ / ↓** moves through events, and dragging the divider resizes the event details pane.
 - A **status bar** with the shown/total counts and the source file.
 - **Provider-aware hints** for common Windows and Cisco Zero Trust Access failures, including the HTTP 400 / blocked-destination case.
 

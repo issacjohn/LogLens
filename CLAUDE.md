@@ -102,9 +102,9 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
   Winlogbeat JSON, and generic JSON.
 - `WindowsEventsView` is the Event Viewer-style workspace:
   `WindowsLevelChips` (counts + multi-select), a channel picker for multi-channel
-  files, `WindowsEventTable` (LazyVStack; do not switch it back to a selected
-  `List` — the AppKit table logs a reentrant-reload warning on large imports),
-  and `WindowsEventDetailView` with General / Details / Raw tabs.
+  files, `WindowsEventTable` (a native `Table` with resizable columns and native
+  ↑/↓ selection), and `WindowsEventDetailView` with General / Details / Raw tabs.
+  The detail pane has no max width, so the HSplitView divider can resize it.
 - `windowsLevels`, `windowsLevelCounts`, and `windowsChannel` are separate from
   the macOS `scope`; do not filter Windows events with `LogScope`.
 - The import banner has a `Show All` action when levels are narrowed, and the

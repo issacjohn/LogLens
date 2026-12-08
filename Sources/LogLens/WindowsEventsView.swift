@@ -26,9 +26,9 @@ struct WindowsEventsView: View {
                             model.subsystemFilter = ""
                             model.customPredicate = ""
                         })
-                        .frame(minWidth: 480, maxHeight: .infinity, alignment: .top)
+                        .frame(minWidth: 480, idealWidth: 700, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     detail
-                        .frame(minWidth: 300, idealWidth: 380, maxWidth: 460, maxHeight: .infinity)
+                        .frame(minWidth: 280, idealWidth: 380, maxHeight: .infinity)
                 }
                 footer
             }

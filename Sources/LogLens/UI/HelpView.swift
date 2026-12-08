@@ -105,7 +105,7 @@ struct HelpView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 540, alignment: .leading)
-            Text("Live collection from a remote Windows PC is not part of this version. Export the log from Windows first.")
+            Text("Use ↑ and ↓ to move through events, drag column headers to resize columns, and drag the divider to resize the event details. Live collection from a remote Windows PC is not part of this version; export the log from Windows first.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

@@ -12,7 +12,7 @@ struct SavedFiltersView: View {
                 list
                     .frame(minWidth: 260, idealWidth: 300, maxHeight: .infinity)
                 detail
-                    .frame(minWidth: 340, idealWidth: 440, maxWidth: 520, maxHeight: .infinity)
+                    .frame(minWidth: 340, idealWidth: 440, maxHeight: .infinity)
             }
         }
         .task { syncDraft() }

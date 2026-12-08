@@ -14,9 +14,9 @@ struct LiveLogsView: View {
                     emptyMessage: liveEmptyMessage,
                     emptyActionTitle: liveEmptyActionTitle,
                     emptyAction: liveEmptyAction)
-                    .frame(minWidth: 480, maxHeight: .infinity, alignment: .top)
+                    .frame(minWidth: 460, maxHeight: .infinity, alignment: .top)
                 detail
-                    .frame(minWidth: 300, idealWidth: 380, maxWidth: 460, maxHeight: .infinity)
+                    .frame(minWidth: 300, idealWidth: 380, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -195,9 +195,9 @@ struct HistoryView: View {
                     emptyAction: model.historyEvents.isEmpty
                         ? { model.loadHistory() }
                         : { clearFilters() })
-                    .frame(minWidth: 480, maxHeight: .infinity, alignment: .top)
+                    .frame(minWidth: 460, maxHeight: .infinity, alignment: .top)
                 detail
-                    .frame(minWidth: 300, idealWidth: 380, maxWidth: 460, maxHeight: .infinity)
+                    .frame(minWidth: 300, idealWidth: 380, maxHeight: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let duration = model.historyDuration {
