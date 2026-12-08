@@ -62,6 +62,7 @@ The page is built for the way people actually troubleshoot Windows logs:
 - **Channel picker** when a file contains more than one log.
 - **General / Details / Raw** tabs in the detail pane, like the event properties dialog: the message and a plain explanation, the named EventData fields, or the raw record.
 - **Native table** with **resizable columns**; **↑ / ↓** moves through events, and dragging the divider resizes the event details pane.
+- Very large logs render the first **2,000 rows** with a **Show More** button, so switching between Error, Warning, and Information stays instant.
 - A **status bar** with the shown/total counts and the source file.
 - **Provider-aware hints** for common Windows and Cisco Zero Trust Access failures, including the HTTP 400 / blocked-destination case.
 

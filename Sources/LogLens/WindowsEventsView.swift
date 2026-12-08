@@ -11,7 +11,7 @@ struct WindowsEventsView: View {
                 controls
                 Divider()
                 HSplitView {
-                    WindowsEventTable(events: model.filteredWindows, selection: Binding(
+                    WindowsEventTable(events: model.windowsVisibleEvents, selection: Binding(
                         get: { model.selectedWindowsID },
                         set: { model.selectedWindowsID = $0 }),
                         emptyMessage: model.windowsLevels.isEmpty
@@ -43,6 +43,9 @@ struct WindowsEventsView: View {
                 }
             }
         }
+        .onChange(of: model.searchText) { _, _ in model.resetWindowsView() }
+        .onChange(of: model.processFilter) { _, _ in model.resetWindowsView() }
+        .onChange(of: model.subsystemFilter) { _, _ in model.resetWindowsView() }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             model.importWindowsLog(url)
@@ -172,8 +175,17 @@ struct WindowsEventsView: View {
 
     private var footer: some View {
         HStack(spacing: Space.sm) {
-            Text("\(model.filteredWindows.count.formatted()) of \(model.windowsEvents.count.formatted()) events")
+            let visible = model.windowsVisibleEvents.count
+            let filtered = model.filteredWindows.count
+            let total = model.windowsEvents.count
+            Text("Showing \(visible.formatted()) of \(filtered.formatted()) filtered · \(total.formatted()) total")
                 .monospacedDigit()
+            if filtered > visible {
+                Button("Show More") { model.showMoreWindows() }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .help("Add 5,000 more events to the table")
+            }
             if !model.windowsLevels.isEmpty, model.windowsLevels != Set(LogLevel.allCases) {
                 let active = model.windowsLevels
                     .filter { (model.windowsLevelCounts[$0] ?? 0) > 0 }

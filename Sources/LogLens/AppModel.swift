@@ -54,10 +54,15 @@ final class AppModel {
     var liveEvents: [LogEvent] = []
     var historyEvents: [LogEvent] = []
     var windowsEvents: [LogEvent] = []
-    var windowsLevels: Set<LogLevel> = Set(LogLevel.allCases)
+    var windowsLevels: Set<LogLevel> = Set(LogLevel.allCases) {
+        didSet { resetWindowsView() }
+    }
     var windowsLevelCounts: [LogLevel: Int] = [:]
-    var windowsChannel = ""
+    var windowsChannel = "" {
+        didSet { resetWindowsView() }
+    }
     var windowsChannels: [WindowsChannel] = []
+    var windowsVisibleLimit = 2_000
     var crashes: [CrashReport] = []
     var windowsImport: WindowsImportSummary?
     var windowsSourceURL: URL?
@@ -87,6 +92,33 @@ final class AppModel {
     @ObservationIgnored private var streamer: LiveLogProcess?
     @ObservationIgnored private var liveFiltersTask: Task<Void, Never>?
     @ObservationIgnored private var historyLoader: HistoryLoader?
+    @ObservationIgnored private var windowsFilterCache: (key: WindowsFilterKey, events: [LogEvent])?
+    @ObservationIgnored private var historyFilterCache: (key: HistoryFilterKey, events: [LogEvent])?
+    @ObservationIgnored private var liveFilterCache: (key: LiveFilterKey, events: [LogEvent])?
+
+    private struct WindowsFilterKey: Equatable {
+        var levels: Set<LogLevel>
+        var channel: String
+        var text: String
+        var process: String
+        var subsystem: String
+        var count: Int
+        var importedAt: Date?
+    }
+
+    private struct HistoryFilterKey: Equatable {
+        var text: String
+        var process: String
+        var subsystem: String
+        var scope: LogScope
+    }
+
+    private struct LiveFilterKey: Equatable {
+        var text: String
+        var process: String
+        var subsystem: String
+        var scope: LogScope
+    }
 
     struct OverviewState {
         var isScanning = false
@@ -123,18 +155,55 @@ final class AppModel {
     // MARK: Filtered lists
 
     var filteredLive: [LogEvent] {
-        liveEvents.filter { scope.allows($0) && query.matchesLocally($0) }
+        let key = LiveFilterKey(text: searchText, process: processFilter,
+                                subsystem: subsystemFilter, scope: scope)
+        if let cache = liveFilterCache, cache.key == key { return cache.events }
+        let result = liveEvents.filter { scope.allows($0) && query.matchesLocally($0) }
+        liveFilterCache = (key, result)
+        return result
     }
 
     var filteredHistory: [LogEvent] {
-        historyEvents.filter { scope.allows($0) && query.matchesLocally($0) }
+        let key = HistoryFilterKey(text: searchText, process: processFilter,
+                                   subsystem: subsystemFilter, scope: scope)
+        if let cache = historyFilterCache, cache.key == key { return cache.events }
+        let result = historyEvents.filter { scope.allows($0) && query.matchesLocally($0) }
+        historyFilterCache = (key, result)
+        return result
     }
 
     var filteredWindows: [LogEvent] {
-        windowsEvents.filter {
+        let key = WindowsFilterKey(levels: windowsLevels, channel: windowsChannel,
+                                   text: searchText, process: processFilter,
+                                   subsystem: subsystemFilter, count: windowsEvents.count,
+                                   importedAt: windowsImport?.date)
+        if let cache = windowsFilterCache, cache.key == key { return cache.events }
+        let result = windowsEvents.filter {
             windowsLevels.contains($0.level)
                 && (windowsChannel.isEmpty || $0.channel == windowsChannel)
                 && query.matchesLocally($0)
+        }
+        windowsFilterCache = (key, result)
+        return result
+    }
+
+    /// The table renders this prefix. Switching level chips is instant even
+    /// when the log holds 35,000 events; Show More adds another page.
+    var windowsVisibleEvents: [LogEvent] {
+        Array(filteredWindows.prefix(windowsVisibleLimit))
+    }
+
+    func showMoreWindows() {
+        windowsVisibleLimit += 5_000
+    }
+
+    /// Filters changed: show the first page again and keep the selection on a
+    /// row that is actually in the table.
+    func resetWindowsView() {
+        windowsVisibleLimit = 2_000
+        let visible = Array(filteredWindows.prefix(windowsVisibleLimit))
+        if !visible.contains(where: { $0.id == selectedWindowsID }) {
+            selectedWindowsID = visible.first?.id
         }
     }
 
@@ -199,6 +268,7 @@ final class AppModel {
         // Newest first: stream arrives oldest to newest.
         liveEvents.insert(contentsOf: events.reversed(), at: 0)
         if liveEvents.count > 10_000 { liveEvents.removeLast(liveEvents.count - 10_000) }
+        liveFilterCache = nil
     }
 
     private func liveEnded(message: String?) {
@@ -223,6 +293,7 @@ final class AppModel {
 
     func clearLive() {
         liveEvents.removeAll()
+        liveFilterCache = nil
         selectedLiveID = nil
     }
 
@@ -245,6 +316,7 @@ final class AppModel {
                 Task { @MainActor in
                     guard let self else { return }
                     self.historyEvents = events
+                    self.historyFilterCache = nil
                     self.selectedHistoryID = events.first?.id
                     self.historyDuration = duration
                     self.isHistoryLoading = false
@@ -304,6 +376,7 @@ final class AppModel {
     func closeArchive() {
         historyArchive = nil
         historyEvents = []
+        historyFilterCache = nil
         selectedHistoryID = nil
         loadHistory()
     }

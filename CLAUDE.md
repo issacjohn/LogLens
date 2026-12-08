@@ -70,6 +70,12 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
   the page flash and lag. The Show button and range/scope changes reload the
   range.
 - `WindowsLogImporter` streams `evtx_dump` output and caps at 100,000 events.
+- `filteredWindows` is cached by levels/channel/text/process/subsystem/count/import date.
+  `windowsVisibleEvents` is a 2,000-row page; **Show More** adds 5,000. Never hand the
+  whole filtered array to the Table.
+- History and Live filters are cached too; clear the cache when their arrays change
+  (history load/archive close, live append/clear). `LogQuery.matchesLocally` checks
+  fields in order instead of joining a haystack.
 - Parse off the main actor; update observable state on the main actor.
 - The `log` tool is slow. Always give the user a progress count and a cancel path.
 

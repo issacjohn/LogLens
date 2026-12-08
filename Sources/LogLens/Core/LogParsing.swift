@@ -191,20 +191,23 @@ struct LogQuery: Equatable, Sendable {
         return arguments
     }
 
-    /// A free-text match used on events already in memory.
+    /// A free-text match used on events already in memory. Checks fields in
+    /// order and stops at the first hit; no temporary haystack string.
     func matchesLocally(_ event: LogEvent) -> Bool {
         if !process.trimmed.isEmpty,
            !event.process.localizedCaseInsensitiveContains(process.trimmed) { return false }
         if !subsystem.trimmed.isEmpty,
            !event.subsystem.localizedCaseInsensitiveContains(subsystem.trimmed) { return false }
-        if !text.trimmed.isEmpty {
-            let needle = text.trimmed
-            let haystack = [event.message, event.process, event.subsystem, event.category,
-                            event.provider, event.channel, event.computer]
-                .joined(separator: "\n")
-            if !haystack.localizedCaseInsensitiveContains(needle) { return false }
-        }
-        return true
+        let needle = text.trimmed
+        guard !needle.isEmpty else { return true }
+        if event.message.localizedCaseInsensitiveContains(needle) { return true }
+        if event.process.localizedCaseInsensitiveContains(needle) { return true }
+        if event.subsystem.localizedCaseInsensitiveContains(needle) { return true }
+        if event.category.localizedCaseInsensitiveContains(needle) { return true }
+        if event.provider.localizedCaseInsensitiveContains(needle) { return true }
+        if event.channel.localizedCaseInsensitiveContains(needle) { return true }
+        if event.computer.localizedCaseInsensitiveContains(needle) { return true }
+        return false
     }
 
     static func escape(_ text: String) -> String {
