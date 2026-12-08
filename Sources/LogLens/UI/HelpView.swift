@@ -115,7 +115,7 @@ struct HelpView: View {
         HStack(alignment: .top, spacing: Space.sm) {
             Image(systemName: "lock.shield")
                 .foregroundStyle(.green)
-            Text("LogLens reads logs on this Mac and never uploads them. There are no accounts and no network features.")
+            Text("LogLens reads logs on this Mac and never uploads them. There are no accounts. The only network request is the optional update check against the public GitHub release feed.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 540, alignment: .leading)

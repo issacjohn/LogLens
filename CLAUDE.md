@@ -2,7 +2,8 @@
 
 A native macOS app in SwiftUI that reads the macOS unified log, crash
 reports, and Windows Event Viewer exports. It runs on this Mac only, has no
-server, and makes no network requests.
+server, and sends no logs. The only network request is the optional GitHub
+release check in `UpdateController`; keep it out of snapshot and self-test runs.
 
 ## Layout
 

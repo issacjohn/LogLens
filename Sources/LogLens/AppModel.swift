@@ -10,6 +10,8 @@ struct Banner: Identifiable {
     var kind: Kind = .info
     var actionTitle: String?
     var action: (() -> Void)?
+    /// Update banners stay until the person acts or dismisses them.
+    var autoDismiss = true
 }
 
 struct WindowsImportSummary: Hashable, Sendable {
@@ -87,6 +89,7 @@ final class AppModel {
     var overview = OverviewState()
     var savedFilters = SavedFilterStore()
     var isHelpPresented = false
+    let updates = UpdateController()
 
     private let maximumHistoryEvents = 50_000
     @ObservationIgnored private var streamer: LiveLogProcess?
@@ -518,6 +521,55 @@ final class AppModel {
         historyArchive = nil
         sidebar = .history
         loadHistory()
+    }
+
+    // MARK: Updates
+
+    func checkForUpdates(manual: Bool) {
+        Task { [weak self] in
+            guard let self else { return }
+            let info = await updates.check(manual: manual)
+            if let info {
+                NSLog("LogLens: update available %@", info.version)
+                if ProcessInfo.processInfo.environment["APP_UPDATE_AUTO_INSTALL"] == "1" {
+                    await updates.install(info)
+                    return
+                }
+                if !manual {
+                    banner = Banner(message: "LogLens \(info.version) is available.",
+                                    kind: .info, actionTitle: "Update",
+                                    action: { [weak self] in
+                                        self?.updates.isPresented = true
+                                    },
+                                    autoDismiss: false)
+                }
+            }
+        }
+    }
+
+    /// Called once when the window appears. Snapshot and self-test runs never
+    /// touch the network.
+    func startUpdateCheck() {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["APP_SNAPSHOT"] == nil,
+              environment["APP_NO_UPDATE_CHECK"] == nil,
+              !SelfTest.requested else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self else { return }
+            guard let info = await updates.checkAutomatically() else { return }
+            NSLog("LogLens: update available %@", info.version)
+            if ProcessInfo.processInfo.environment["APP_UPDATE_AUTO_INSTALL"] == "1" {
+                await updates.install(info)
+                return
+            }
+            banner = Banner(message: "LogLens \(info.version) is available.",
+                            kind: .info, actionTitle: "Update",
+                            action: { [weak self] in
+                                self?.updates.isPresented = true
+                            },
+                            autoDismiss: false)
+        }
     }
 
     // MARK: Overview

@@ -36,6 +36,7 @@ enum SelfTest {
             checkIssueGrouping()
             checkDiagnosticSummary()
             checkWindowsFilters()
+            checkUpdates()
 
             let realReports = await CrashReportLoader.load()
             if let first = realReports.first {
@@ -298,6 +299,15 @@ enum SelfTest {
         check("issue signature removes paths",
               IssueGrouper.signature(for: other.message).contains("<path>"),
               IssueGrouper.signature(for: other.message))
+    }
+
+    private static func checkUpdates() {
+        check("a newer version compares higher", UpdateController.isNewer("0.1.1", than: "0.1"))
+        check("an older version is not newer", !UpdateController.isNewer("0.1", than: "0.1.1"))
+        check("the same version is not newer", !UpdateController.isNewer("0.1.1", than: "0.1.1"))
+        let sha = String(repeating: "a", count: 64) + "  LogLens-0.1.1.dmg\n"
+        check("checksum parser reads the first token",
+              (try? UpdateController.checksum(from: Data(sha.utf8))) == String(repeating: "a", count: 64))
     }
 
     private static func checkWindowsFilters() {

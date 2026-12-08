@@ -15,7 +15,7 @@ LogLens is the calm middle:
 - Search by text, app, subsystem, or a raw predicate when you need it.
 - Open **crash reports** with the faulting stack and a plain explanation.
 - Import **Windows Event Viewer logs** (`.evtx`, XML, CSV, JSON) and read them with familiar Level / Event ID / Provider columns.
-- Everything stays on the Mac. There are no accounts, no network calls, and no uploads.
+- Everything stays on the Mac. There are no accounts and no log uploads. The only network request is the optional update check against the public GitHub release feed.
 
 ## Features
 
@@ -85,7 +85,7 @@ Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It ad
 
 ## Install
 
-Download `dist/LogLens-0.1.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
+Download `dist/LogLens-0.1.1.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
 
 The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the app has no network features.
 

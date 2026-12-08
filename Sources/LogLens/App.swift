@@ -11,6 +11,9 @@ import SwiftUI
 //   EVTX_DUMP=<path> LogLens     use a different evtx_dump helper (development only)
 //   APP_IMPORT=<file> LogLens    open a Windows log at launch (development only)
 //   APP_START_LIVE=1 LogLens     start the live stream at launch (development only)
+//   APP_NO_UPDATE_CHECK=1        skip the automatic GitHub update check (development only)
+//   APP_VERSION_OVERRIDE=0.1.0   pretend to be another version for update testing (development only)
+//   APP_UPDATE_AUTO_INSTALL=1    install a found update without clicking (development only)
 
 @MainActor
 final class ModelHolder: ObservableObject {
@@ -40,6 +43,10 @@ struct LogLensApp: App {
         .commands {
             SidebarCommands()
             ToolbarCommands()
+
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { holder.model.checkForUpdates(manual: true) }
+            }
 
             CommandGroup(replacing: .newItem) {
                 Button("Open Windows Log…") { holder.model.presentWindowsImportPanel() }

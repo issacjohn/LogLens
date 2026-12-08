@@ -60,9 +60,19 @@ struct GeneralSettings: View {
             }
         }
 
+        Section("Updates") {
+            Toggle("Check for updates automatically", isOn: Binding(
+                get: { model.updates.autoCheckEnabled },
+                set: { model.updates.autoCheckEnabled = $0 }))
+            Button("Check for Updates Now") { model.checkForUpdates(manual: true) }
+            Text("LogLens checks the public GitHub release feed. No logs are sent.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+
         Section("About") {
             LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1")
-            Text("LogLens reads the macOS unified log and Windows Event Viewer exports. It has no network features and never uploads a log.")
+            Text("LogLens reads the macOS unified log and Windows Event Viewer exports locally. The only network request is the optional update check against the public GitHub release feed; logs never leave this Mac.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

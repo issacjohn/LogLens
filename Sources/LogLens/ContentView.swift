@@ -29,9 +29,10 @@ struct ContentView: View {
                 model.importWindowsLog(URL(fileURLWithPath: path))
             }
             handlePendingFiles()
+            model.startUpdateCheck()
         }
         .task(id: model.banner?.id) {
-            guard let banner = model.banner, banner.kind == .info else { return }
+            guard let banner = model.banner, banner.kind == .info, banner.autoDismiss else { return }
             try? await Task.sleep(for: .seconds(8))
             if model.banner?.id == banner.id { model.banner = nil }
         }
@@ -45,6 +46,13 @@ struct ContentView: View {
             get: { model.isHelpPresented },
             set: { model.isHelpPresented = $0 })) {
             HelpView()
+                .environment(model)
+                .themed()
+        }
+        .sheet(isPresented: Binding(
+            get: { model.updates.isPresented },
+            set: { model.updates.isPresented = $0 })) {
+            UpdateSheet(updates: model.updates)
                 .environment(model)
                 .themed()
         }
