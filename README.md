@@ -109,7 +109,7 @@ The app is installed to `~/Applications/LogLens.app` and signed ad hoc. To use y
 ### Checks
 
 ```sh
-tools/selftest.sh        # 75 in-app checks: parsers, predicates, real EVTX, log show, crash reports
+tools/selftest.sh        # 79 in-app checks: parsers, predicates, real EVTX, log show, crash reports
 tools/grid-lint.sh       # spacing stays on the 4 pt grid
 tools/live-smoke.sh      # starts the real log stream for 3 seconds
 tools/history-smoke.sh   # runs a real log show query

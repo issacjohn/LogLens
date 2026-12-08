@@ -124,6 +124,22 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
   `Vendor/evtx_dump-LICENSE.txt` when updating it.
 - Never commit diagnostic logs from users. Test files stay outside the repo.
 
+## Releases and updates
+
+- `UpdateController` reads `version.json` from the `main` branch (raw GitHub),
+  not the rate-limited API. The feed holds `version`, `tag`, `dmg`, `sha256`,
+  `release`, and `notes`.
+- For every release: bump `CFBundleShortVersionString`, update `version.json`,
+  run `tools/package.sh`, commit and push the code and DMG, create the GitHub
+  release with the DMG and `SHA256.txt`, then verify `releases/latest`.
+- The updater downloads the DMG, verifies SHA-256, checks the bundle id and
+  version, verifies the signature, and hands off to `install.sh` in
+  `UpdateController` (which waits for the app to quit and reopens it).
+- Snapshot and self-test runs skip the update check. `APP_NO_UPDATE_CHECK=1`,
+  `APP_VERSION_OVERRIDE=0.1.0`, and `APP_UPDATE_AUTO_INSTALL=1` are development
+  hooks only.
+- The only network request is this update check. Do not add log uploads.
+
 ## Git
 
 - Commit after each working change, with a message that says what the user
