@@ -125,6 +125,7 @@ struct ContentView: View {
         case .crashes: CrashesView()
         case .windows: WindowsEventsView()
         case .data: DataViewerView()
+        case .har: HARView()
         case .saved: SavedFiltersView()
         }
     }

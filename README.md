@@ -78,6 +78,17 @@ Open **XML & JSON** from the sidebar, **File > Open XML or JSON…**, by draggin
 - Windows event XML/JSON is recognized and sent to **Windows Events** instead of the generic viewer
 - Large files show a clear truncated preview rather than freezing the app
 
+### HAR
+Open a browser HAR export from the **HAR** page, **File > Open HAR…** (⌥⌘H), by dragging it in, or from Finder.
+
+- Request table with **status, method, URL, type, size, time, and start**
+- Search plus status / resource-type filters and sorting
+- **Overview / Headers / Payload / Response / Timings** tabs
+- **Waterfall** for blocked, DNS, connect, TLS, send, wait, and receive
+- Copy as **cURL**, copy headers, copy response body, or open the URL
+- Status summary for 2xx / 3xx / 4xx / 5xx / errors
+- HAR files can contain cookies and tokens; everything stays local, and the page warns you
+
 ### Advanced mode
 Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It adds:
 
@@ -95,7 +106,7 @@ Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It ad
 
 ## Install
 
-Download `dist/LogLens-0.1.2.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
+Download `dist/LogLens-0.1.3.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
 
 The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the only network request is the optional update check.
 
@@ -119,7 +130,7 @@ The app is installed to `~/Applications/LogLens.app` and signed ad hoc. To use y
 ### Checks
 
 ```sh
-tools/selftest.sh        # 88 in-app checks: parsers, predicates, real EVTX, log show, crash reports
+tools/selftest.sh        # 97 in-app checks: parsers, predicates, real EVTX, log show, crash reports
 tools/grid-lint.sh       # spacing stays on the 4 pt grid
 tools/live-smoke.sh      # starts the real log stream for 3 seconds
 tools/history-smoke.sh   # runs a real log show query

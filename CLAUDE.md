@@ -17,7 +17,7 @@ release check in `UpdateController`; keep it out of snapshot and self-test runs.
   - `Core/` — parsers and system commands with no SwiftUI:
     `LogParsing`, `LiveLogProcess`, `HistoryLoader`, `CrashReports`,
     `WindowsEvents`, `PlainLanguage`, `Storage`, `ProcessRunner`,
-    `DataFormatter`, `DataViewerModel`, `UpdateController`.
+    `DataFormatter`, `DataViewerModel`, `HAR`, `HARViewerModel`, `UpdateController`.
   - `UI/` — theme, 4 pt grid, window behavior, shared components, event detail.
   - `Snapshot.swift`, `SelfTest.swift`, `DemoData.swift` — agent-facing checks.
 - `Vendor/bin/evtx_dump` — bundled Apache-2.0 Windows EVTX parser.

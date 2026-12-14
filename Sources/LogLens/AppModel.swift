@@ -91,6 +91,7 @@ final class AppModel {
     var isHelpPresented = false
     let updates = UpdateController()
     let dataViewer = DataViewerModel()
+    let harViewer = HARViewerModel()
 
     private let maximumHistoryEvents = 50_000
     @ObservationIgnored private var streamer: LiveLogProcess?
@@ -358,6 +359,24 @@ final class AppModel {
         historyProgress = 0
     }
 
+    func openHARFile(_ url: URL) {
+        harViewer.load(url)
+        sidebar = .har
+    }
+
+    func presentHAROpenPanel() {
+        let panel = NSOpenPanel()
+        panel.title = "Open a HAR File"
+        panel.message = "Choose a HAR exported from a browser's Network panel."
+        panel.allowsMultipleSelection = false
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [UTType(filenameExtension: "har") ?? .json, .json, .data]
+        if panel.runModal() == .OK, let url = panel.url {
+            openHARFile(url)
+        }
+    }
+
     func openDataFile(_ url: URL) {
         dataViewer.load(url)
         sidebar = .data
@@ -381,6 +400,8 @@ final class AppModel {
     func openFile(_ url: URL) {
         if url.pathExtension.lowercased() == "logarchive" || url.hasDirectoryPath {
             openArchive(url)
+        } else if HARParser.looksLikeHAR(url: url) {
+            openHARFile(url)
         } else if WindowsLogDetector.isWindowsLog(url: url) {
             importWindowsLog(url)
         } else {
@@ -646,6 +667,7 @@ final class AppModel {
         crashes = DemoData.crashes(now: now)
         selectedCrashID = crashes.first?.id
         dataViewer.loadSample()
+        harViewer.loadSample()
     }
 
     func prepareSnapshot(page: SidebarItem) {
@@ -658,6 +680,7 @@ final class AppModel {
         case .crashes: selectedCrashID = crashes.first?.id
         case .saved: selectedSavedID = savedFilters.filters.first?.id
         case .data: break
+        case .har: break
         case .overview: break
         }
     }

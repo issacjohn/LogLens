@@ -38,6 +38,7 @@ enum SelfTest {
             checkWindowsFilters()
             checkUpdates()
             checkDataViewer()
+            checkHAR()
 
             let realReports = await CrashReportLoader.load()
             if let first = realReports.first {
@@ -300,6 +301,23 @@ enum SelfTest {
         check("issue signature removes paths",
               IssueGrouper.signature(for: other.message).contains("<path>"),
               IssueGrouper.signature(for: other.message))
+    }
+
+    private static func checkHAR() {
+        let data = Data(DemoData.sampleHAR.utf8)
+        let archive = try? HARParser.parse(data: data, url: URL(fileURLWithPath: "example.har"))
+        check("HAR parses", archive != nil)
+        check("HAR keeps requests", archive?.entries.count == 6, "\(archive?.entries.count ?? 0)")
+        check("HAR keeps response status", archive?.entries.contains { $0.response.status == 401 } == true)
+        check("HAR keeps methods", archive?.entries.contains { $0.request.method == "POST" } == true)
+        check("HAR totals requests", archive?.summary.count == 6)
+        check("HAR marks a server error", archive?.entries.contains { $0.statusClass == .serverError } == true)
+        check("HAR marks binary content", archive?.entries.contains { $0.kind == .image && $0.response.content.text == nil } == true)
+        check("HAR detector accepts .har",
+              HARParser.looksLikeHAR(url: URL(fileURLWithPath: "example.har")))
+        check("HAR detector rejects generic JSON",
+              !HARParser.looksLikeHAR(url: URL(fileURLWithPath: "generic.json"),
+                                      data: Data(#"{"name":"LogLens"}"#.utf8)))
     }
 
     private static func checkDataViewer() {

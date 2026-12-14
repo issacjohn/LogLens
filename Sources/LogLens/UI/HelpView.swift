@@ -17,6 +17,7 @@ struct HelpView: View {
                     shortcuts
                     windowsLogs
                     dataViewer
+                    harViewer
                     privacy
                 }
                 .padding(Space.xl)
@@ -121,6 +122,20 @@ struct HelpView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 560, alignment: .leading)
             Text("Actual Windows event XML or JSON opens in Windows Events automatically.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var harViewer: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            SectionLabel(text: "HAR")
+            Text("Open a browser HAR from the HAR page, File > Open HAR, or by dragging it in. The request table has status, method, URL, type, size, time, and start; the detail pane has headers, payload, response body, and a timing waterfall.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 560, alignment: .leading)
+            Text("HAR files can contain cookies and tokens. LogLens keeps them local and warns before you copy.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
