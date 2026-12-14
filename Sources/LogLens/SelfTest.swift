@@ -37,6 +37,7 @@ enum SelfTest {
             checkDiagnosticSummary()
             checkWindowsFilters()
             checkUpdates()
+            checkDataViewer()
 
             let realReports = await CrashReportLoader.load()
             if let first = realReports.first {
@@ -219,7 +220,7 @@ enum SelfTest {
               PlainLanguage.explain(zta)?.title ?? "nil")
 
         var blocked = zta
-        blocked.message = "NotificationHandler: No Proxy-Status header for blocked TCP destination [10.16.185.118]:25000"
+        blocked.message = "NotificationHandler: No Proxy-Status header for blocked TCP destination [198.51.100.20]:25000"
         check("ZTNA block gets a specific explanation",
               PlainLanguage.explain(blocked)?.title == "The gateway blocked this destination",
               PlainLanguage.explain(blocked)?.title ?? "nil")
@@ -299,6 +300,36 @@ enum SelfTest {
         check("issue signature removes paths",
               IssueGrouper.signature(for: other.message).contains("<path>"),
               IssueGrouper.signature(for: other.message))
+    }
+
+    private static func checkDataViewer() {
+        let jsonURL = URL(fileURLWithPath: "sample.json")
+        let json = Data(#"{"name":"LogLens","count":2}"#.utf8)
+        let pretty = DataFormatter.prettyJSON(json, url: jsonURL)
+        check("json pretty-prints", pretty?.text.contains("\n") == true, pretty?.text ?? "nil")
+        check("json keeps the keys", pretty?.text.contains("\"name\"") == true)
+
+        let jsonl = Data("{\"a\":1}\n{\"b\":2}\n".utf8)
+        let lines = DataFormatter.prettyJSON(jsonl, url: URL(fileURLWithPath: "sample.jsonl"))
+        check("jsonl pretty-prints each line", lines?.text.contains("\n\n") == true, lines?.text ?? "nil")
+
+        let xml = Data("<root><item name=\"one\">value</item></root>".utf8)
+        let prettyXML = DataFormatter.prettyXML(xml)
+        check("xml pretty-prints", prettyXML?.contains("\n") == true, prettyXML ?? "nil")
+
+        check("json format is detected",
+              DataFormatter.format(for: jsonURL, data: json) == .json)
+        check("xml format is detected",
+              DataFormatter.format(for: URL(fileURLWithPath: "sample.xml"), data: xml) == .xml)
+
+        let eventXML = Data("<Events><Event><System><EventID>1</EventID></System></Event></Events>".utf8)
+        check("event viewer xml is routed to Windows",
+              WindowsLogDetector.isWindowsLog(url: URL(fileURLWithPath: "events.xml"), data: eventXML))
+        check("generic xml stays in the viewer",
+              !WindowsLogDetector.isWindowsLog(url: URL(fileURLWithPath: "generic.xml"), data: xml))
+        let eventJSON = Data(#"{"Event":{"System":{}}}"#.utf8)
+        check("event viewer json is routed to Windows",
+              WindowsLogDetector.isWindowsLog(url: URL(fileURLWithPath: "events.json"), data: eventJSON))
     }
 
     private static func checkUpdates() {

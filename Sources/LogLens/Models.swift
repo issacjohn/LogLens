@@ -271,7 +271,7 @@ struct SavedFilter: Codable, Identifiable, Hashable, Sendable {
 
 /// The sidebar pages.
 enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
-    case overview, live, history, crashes, windows, saved
+    case overview, live, history, crashes, windows, data, saved
 
     var id: String { rawValue }
 
@@ -282,6 +282,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .history: "History"
         case .crashes: "Crashes"
         case .windows: "Windows Events"
+        case .data: "XML & JSON"
         case .saved: "Saved Filters"
         }
     }
@@ -293,13 +294,14 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .history: "clock.arrow.circlepath"
         case .crashes: "exclamationmark.triangle"
         case .windows: "desktopcomputer"
+        case .data: "curlybraces"
         case .saved: "bookmark"
         }
     }
 
     static let monitor: [SidebarItem] = [.overview, .live, .history]
     static let problems: [SidebarItem] = [.crashes]
-    static let sources: [SidebarItem] = [.windows, .saved]
+    static let sources: [SidebarItem] = [.windows, .data, .saved]
 }
 
 /// The Settings tabs. Snapshot mode walks through every case.

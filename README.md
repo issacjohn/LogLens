@@ -68,6 +68,16 @@ The page is built for the way people actually troubleshoot Windows logs:
 
 > Live collection from a remote Windows PC over WinRM/SMB is not part of this version. Export the log from Windows, then open it here.
 
+### XML & JSON
+Open **XML & JSON** from the sidebar, **File > Open XML or JSON…**, by dragging a file in, or from Finder.
+
+- JSON, JSON Lines (`.jsonl` / `.ndjson`), XML, and `.plist`
+- Pretty-printed automatically on open
+- Syntax colors, line wrapping, and a **Formatted / Raw** switch
+- Native find with **⌘F**, copy, and save a copy
+- Windows event XML/JSON is recognized and sent to **Windows Events** instead of the generic viewer
+- Large files show a clear truncated preview rather than freezing the app
+
 ### Advanced mode
 Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It adds:
 
@@ -85,7 +95,7 @@ Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It ad
 
 ## Install
 
-Download `dist/LogLens-0.1.1.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
+Download `dist/LogLens-0.1.2.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
 
 The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the only network request is the optional update check.
 
@@ -109,7 +119,7 @@ The app is installed to `~/Applications/LogLens.app` and signed ad hoc. To use y
 ### Checks
 
 ```sh
-tools/selftest.sh        # 79 in-app checks: parsers, predicates, real EVTX, log show, crash reports
+tools/selftest.sh        # 88 in-app checks: parsers, predicates, real EVTX, log show, crash reports
 tools/grid-lint.sh       # spacing stays on the 4 pt grid
 tools/live-smoke.sh      # starts the real log stream for 3 seconds
 tools/history-smoke.sh   # runs a real log show query

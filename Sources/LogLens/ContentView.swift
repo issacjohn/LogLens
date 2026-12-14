@@ -124,6 +124,7 @@ struct ContentView: View {
         case .history: HistoryView()
         case .crashes: CrashesView()
         case .windows: WindowsEventsView()
+        case .data: DataViewerView()
         case .saved: SavedFiltersView()
         }
     }
@@ -163,10 +164,6 @@ struct ContentView: View {
     }
 
     private func open(_ url: URL) {
-        if url.pathExtension.lowercased() == "logarchive" || url.hasDirectoryPath {
-            model.openArchive(url)
-        } else {
-            model.importWindowsLog(url)
-        }
+        model.openFile(url)
     }
 }

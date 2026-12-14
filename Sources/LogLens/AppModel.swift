@@ -90,6 +90,7 @@ final class AppModel {
     var savedFilters = SavedFilterStore()
     var isHelpPresented = false
     let updates = UpdateController()
+    let dataViewer = DataViewerModel()
 
     private let maximumHistoryEvents = 50_000
     @ObservationIgnored private var streamer: LiveLogProcess?
@@ -357,6 +358,36 @@ final class AppModel {
         historyProgress = 0
     }
 
+    func openDataFile(_ url: URL) {
+        dataViewer.load(url)
+        sidebar = .data
+    }
+
+    func presentDataOpenPanel() {
+        let panel = NSOpenPanel()
+        panel.title = "Open XML or JSON"
+        panel.message = "LogLens pretty-prints JSON and XML automatically."
+        panel.allowsMultipleSelection = false
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.xml, .json, .data]
+        if panel.runModal() == .OK, let url = panel.url {
+            openDataFile(url)
+        }
+    }
+
+    /// Finds the right home for a file opened from Finder: archive, Windows
+    /// event log, or the XML/JSON viewer.
+    func openFile(_ url: URL) {
+        if url.pathExtension.lowercased() == "logarchive" || url.hasDirectoryPath {
+            openArchive(url)
+        } else if WindowsLogDetector.isWindowsLog(url: url) {
+            importWindowsLog(url)
+        } else {
+            openDataFile(url)
+        }
+    }
+
     func openArchive(_ url: URL) {
         historyArchive = url
         sidebar = .history
@@ -614,6 +645,7 @@ final class AppModel {
         overview.hasScanned = true
         crashes = DemoData.crashes(now: now)
         selectedCrashID = crashes.first?.id
+        dataViewer.loadSample()
     }
 
     func prepareSnapshot(page: SidebarItem) {
@@ -625,6 +657,7 @@ final class AppModel {
         case .windows: selectedWindowsID = windowsEvents.first?.id
         case .crashes: selectedCrashID = crashes.first?.id
         case .saved: selectedSavedID = savedFilters.filters.first?.id
+        case .data: break
         case .overview: break
         }
     }

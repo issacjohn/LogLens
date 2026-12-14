@@ -53,6 +53,8 @@ struct LogLensApp: App {
                     .keyboardShortcut("o")
                 Button("Open Log Archive…") { holder.model.presentOpenArchivePanel() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("Open XML or JSON…") { holder.model.presentDataOpenPanel() }
+                    .keyboardShortcut("o", modifiers: [.command, .option])
             }
 
             CommandGroup(after: .saveItem) {

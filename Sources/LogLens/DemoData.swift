@@ -13,7 +13,7 @@ enum DemoData {
             (.info, "WindowServer", "com.apple.WindowServer", "Display",
              "Display 1: resolution 3456 x 2234, refresh rate 120.00 Hz"),
             (.fault, "bluetoothd", "com.apple.bluetooth", "CBDaemonServer",
-             "Failed to connect to device E63C92B6-C0A0-D7C4-E1FB-7FEA4C85F0AF after 3 attempts"),
+             "Failed to connect to device 11111111-2222-3333-4444-555555555555 after 3 attempts"),
             (.info, "mDNSResponder", "com.apple.mDNSResponder", "Query",
              "Query for example.com. IN A returned 93.184.216.34"),
             (.debug, "cloudd", "com.apple.cloudkit", "state",
@@ -147,4 +147,44 @@ enum DemoData {
                         isSystem: false),
         ]
     }
+
+    static let sampleJSON = """
+    [
+      {
+        "timestamp": "2026-12-14T09:41:12.482Z",
+        "level": "Error",
+        "process": "csc_zta_agent",
+        "event_id": 1,
+        "message": "http connect failed with statusCode=http_status:400 for stream=113",
+        "data": {
+          "destination": "198.51.100.20:25000",
+          "proxy_http_code": 400,
+          "stream": 113,
+          "traceparent": "00-00000000000000000000000000000001-0000000000000001-01"
+        }
+      },
+      {
+        "timestamp": "2026-12-14T09:41:12.460Z",
+        "level": "Information",
+        "process": "csc_zta_agent",
+        "event_id": 1,
+        "message": "mtls handshake completed with client certificate",
+        "data": {
+          "gateway": "proxy.example.com:443",
+          "cipher": "TLS_AES_256_GCM_SHA384"
+        }
+      },
+      {
+        "timestamp": "2026-12-14T09:41:12.401Z",
+        "level": "Warning",
+        "process": "csc_zta_agent",
+        "event_id": 1,
+        "message": "No Proxy-Status header for blocked TCP destination",
+        "data": {
+          "destination": "198.51.100.20:25000",
+          "reason": "server-side deny"
+        }
+      }
+    ]
+    """
 }

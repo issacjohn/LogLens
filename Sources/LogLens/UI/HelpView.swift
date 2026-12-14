@@ -16,6 +16,7 @@ struct HelpView: View {
                     scopes
                     shortcuts
                     windowsLogs
+                    dataViewer
                     privacy
                 }
                 .padding(Space.xl)
@@ -106,6 +107,20 @@ struct HelpView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 540, alignment: .leading)
             Text("Use ↑ and ↓ to move through events, drag column headers to resize columns, and drag the divider to resize the event details. Live collection from a remote Windows PC is not part of this version; export the log from Windows first.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var dataViewer: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            SectionLabel(text: "XML & JSON")
+            Text("Open a JSON, JSON Lines, XML, or plist file from the sidebar, File > Open XML or JSON, or by dragging it in. LogLens pretty-prints it automatically, colors the syntax, and keeps a Raw view. Press ⌘F inside the text to find.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 560, alignment: .leading)
+            Text("Actual Windows event XML or JSON opens in Windows Events automatically.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
