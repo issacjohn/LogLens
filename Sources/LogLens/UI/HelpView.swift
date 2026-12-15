@@ -92,6 +92,8 @@ struct HelpView: View {
                 ShortcutRow(keys: "⌘D", action: "Save the current filter")
                 ShortcutRow(keys: "⌘O", action: "Open a Windows log")
                 ShortcutRow(keys: "⇧⌘O", action: "Open a log archive")
+                ShortcutRow(keys: "⌥⌘O", action: "Open text, XML, or JSON")
+                ShortcutRow(keys: "⌥⌘H", action: "Open a HAR capture")
                 ShortcutRow(keys: "⇧⌘E", action: "Export the events on this page")
                 ShortcutRow(keys: "⌥⌘A", action: "Show raw fields and predicates")
                 ShortcutRow(keys: "⌘,", action: "Open Settings")
@@ -115,13 +117,13 @@ struct HelpView: View {
 
     private var dataViewer: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
-            SectionLabel(text: "XML & JSON")
-            Text("Open a JSON, JSON Lines, XML, or plist file from the sidebar, File > Open XML or JSON, or by dragging it in. LogLens pretty-prints it automatically, colors the syntax, and keeps a Raw view. Press ⌘F inside the text to find.")
+            SectionLabel(text: "Text, XML & JSON")
+            Text("Open a text, log, JSON, JSON Lines, XML, or plist file from the sidebar, File > Open Text, XML or JSON, by dragging it in, or by right-clicking it in Finder and choosing Open With > LogLens. LogLens pretty-prints JSON and XML automatically, shows text and log files line for line, colors the syntax, and keeps a Raw view. Press ⌘F inside the text to find.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 560, alignment: .leading)
-            Text("Actual Windows event XML or JSON opens in Windows Events automatically.")
+            Text("From Finder, each file opens in its own page: Windows event logs in Windows Events, HAR captures in HAR, log archives in History, and text, XML, and JSON here.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

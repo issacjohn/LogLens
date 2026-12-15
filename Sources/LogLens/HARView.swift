@@ -26,7 +26,7 @@ struct HARView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
-            model.openHARFile(url)
+            model.openFile(url)
             return true
         }
         .navigationTitle("HAR")

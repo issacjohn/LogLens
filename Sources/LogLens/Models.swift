@@ -282,7 +282,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .history: "History"
         case .crashes: "Crashes"
         case .windows: "Windows Events"
-        case .data: "XML & JSON"
+        case .data: "Text, XML & JSON"
         case .har: "HAR"
         case .saved: "Saved Filters"
         }
@@ -295,7 +295,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .history: "clock.arrow.circlepath"
         case .crashes: "exclamationmark.triangle"
         case .windows: "desktopcomputer"
-        case .data: "curlybraces"
+        case .data: "doc.text"
         case .har: "network"
         case .saved: "bookmark"
         }

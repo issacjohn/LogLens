@@ -38,6 +38,7 @@ enum SelfTest {
             checkWindowsFilters()
             checkUpdates()
             checkDataViewer()
+            checkFileRouting()
             checkHAR()
 
             let realReports = await CrashReportLoader.load()
@@ -303,6 +304,34 @@ enum SelfTest {
               IssueGrouper.signature(for: other.message))
     }
 
+    private static func checkFileRouting() {
+        check("router sends .log to the text viewer",
+              FileRouter.destination(for: URL(fileURLWithPath: "sample.log")) == .data)
+        check("router sends .txt to the text viewer",
+              FileRouter.destination(for: URL(fileURLWithPath: "notes.txt")) == .data)
+        check("router sends .json to the data viewer",
+              FileRouter.destination(for: URL(fileURLWithPath: "config.json"),
+                                     data: Data(#"{"event":"login","ok":true}"#.utf8)) == .data)
+        check("router sends .xml to the data viewer",
+              FileRouter.destination(for: URL(fileURLWithPath: "feed.xml"),
+                                     data: Data("<log><event>ok</event></log>".utf8)) == .data)
+        check("router sends .har to HAR",
+              FileRouter.destination(for: URL(fileURLWithPath: "capture.har")) == .har)
+        check("router sends .evtx to Windows Events",
+              FileRouter.destination(for: URL(fileURLWithPath: "Security.evtx")) == .windows)
+        check("router sends .logarchive to History",
+              FileRouter.destination(for: URL(fileURLWithPath: "system.logarchive")) == .archive)
+        check("router sends Event Viewer XML to Windows Events",
+              FileRouter.destination(for: URL(fileURLWithPath: "events.xml"),
+                                     data: Data("<Events><Event><System/></Event></Events>".utf8)) == .windows)
+        check("router sends Event Viewer JSON to Windows Events",
+              FileRouter.destination(for: URL(fileURLWithPath: "events.json"),
+                                     data: Data(#"{"Event":{"System":{}}}"#.utf8)) == .windows)
+        check("router sends HAR JSON without the extension to HAR",
+              FileRouter.destination(for: URL(fileURLWithPath: "capture.json"),
+                                     data: Data(DemoData.sampleHAR.utf8)) == .har)
+    }
+
     private static func checkHAR() {
         let data = Data(DemoData.sampleHAR.utf8)
         let archive = try? HARParser.parse(data: data, url: URL(fileURLWithPath: "example.har"))
@@ -339,6 +368,44 @@ enum SelfTest {
               DataFormatter.format(for: jsonURL, data: json) == .json)
         check("xml format is detected",
               DataFormatter.format(for: URL(fileURLWithPath: "sample.xml"), data: xml) == .xml)
+
+        let logURL = URL(fileURLWithPath: "agent.log")
+        let log = Data("[2026-12-15 09:12:44] INFO started\r\n[2026-12-15 09:12:45] ERROR failed\r\n".utf8)
+        check("log files stay text, not JSON or XML",
+              DataFormatter.format(for: logURL, data: log) == .text)
+        let logDocument = DataFormatter.document(data: log, url: logURL)
+        check("log lines are kept", logDocument.pretty.contains("ERROR failed"), logDocument.pretty)
+        check("log line endings are normalized in formatted view",
+              !logDocument.pretty.contains("\r\n") && logDocument.raw.contains("\r\n"))
+        let syslog = Data("<134>Dec 15 09:12:44 host agent[42]: started\n".utf8)
+        check("syslog priority is not mistaken for XML",
+              DataFormatter.format(for: URL(fileURLWithPath: "syslog.log"), data: syslog) == .text)
+
+        var utf16 = Data([0xFF, 0xFE])
+        utf16.append("2026-12-15 INFO ready\r\n".data(using: .utf16LittleEndian) ?? Data())
+        let decoded = DataFormatter.document(data: utf16, url: URL(fileURLWithPath: "windows.log"))
+        check("UTF-16 logs are decoded",
+              decoded.pretty.contains("INFO ready") && !decoded.pretty.contains("\0"),
+              decoded.pretty)
+
+        check("text files are detected",
+              DataFormatter.format(for: URL(fileURLWithPath: "notes.txt"),
+                                   data: Data("{\"note\":\"hello\"}".utf8)) == .text)
+
+        if let binary = try? PropertyListSerialization.data(
+            fromPropertyList: ["name": "LogLens"], format: .binary, options: 0) {
+            let plist = DataFormatter.document(data: binary, url: URL(fileURLWithPath: "sample.plist"))
+            check("binary plists show as XML",
+                  plist.format == .xml && plist.pretty.contains("<key>name</key>"),
+                  plist.pretty)
+        }
+
+        let genericLog = Data(#"{"event":"startup","level":"info","message":"ready"}"#.utf8)
+        check("generic JSON logs stay in the viewer",
+              !WindowsLogDetector.isWindowsLog(url: URL(fileURLWithPath: "agent.json"), data: genericLog))
+        let lowercaseXML = Data("<events><event><name>login</name></event></events>".utf8)
+        check("generic XML logs stay in the viewer",
+              !WindowsLogDetector.isWindowsLog(url: URL(fileURLWithPath: "agent.xml"), data: lowercaseXML))
 
         let eventXML = Data("<Events><Event><System><EventID>1</EventID></System></Event></Events>".utf8)
         check("event viewer xml is routed to Windows",

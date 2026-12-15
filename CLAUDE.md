@@ -17,7 +17,8 @@ release check in `UpdateController`; keep it out of snapshot and self-test runs.
   - `Core/` — parsers and system commands with no SwiftUI:
     `LogParsing`, `LiveLogProcess`, `HistoryLoader`, `CrashReports`,
     `WindowsEvents`, `PlainLanguage`, `Storage`, `ProcessRunner`,
-    `DataFormatter`, `DataViewerModel`, `HAR`, `HARViewerModel`, `UpdateController`.
+    `DataFormatter`, `DataViewerModel`, `FileRouter`, `HAR`, `HARViewerModel`,
+    `UpdateController`.
   - `UI/` — theme, 4 pt grid, window behavior, shared components, event detail.
   - `Snapshot.swift`, `SelfTest.swift`, `DemoData.swift` — agent-facing checks.
 - `Vendor/bin/evtx_dump` — bundled Apache-2.0 Windows EVTX parser.
@@ -80,6 +81,29 @@ Do not introduce `@State`, `@Bindable`, or `@Query`. `@AppStorage` and
   fields in order instead of joining a haystack.
 - Parse off the main actor; update observable state on the main actor.
 - The `log` tool is slow. Always give the user a progress count and a cancel path.
+
+## File opening and viewers
+
+- Finder Open With routing lives in `FileRouter.destination(for:)`: `.logarchive` →
+  History, `.evtx`/Event Viewer exports/CSV → Windows Events, `.har` (or a JSON HAR)
+  → HAR, everything else (text, logs, XML, JSON, plist) → the `SidebarItem.data`
+  page, shown in the sidebar as **Text, XML & JSON**.
+- `Info.plist.in` claims `public.plain-text`, `public.log`, `public.yaml`,
+  `public.json`, `public.xml`, and imported UTType declarations for
+  `.out`/`.err`/`.trace`/`.console`/`.audit` and `.conf`/`.cfg`/`.ini`. List
+  extensions through `LSItemContentTypes`; macOS ignores `CFBundleTypeExtensions`
+  when both are present. Keep `LSHandlerRank` Alternate so LogLens does not steal
+  the default editor. After changing document types, re-register the installed
+  app (`lsregister -f ~/Applications/LogLens.app`) and check `urlsForApplications`.
+- `DataFormatter` treats known text/log extensions as plain text even when the
+  first line starts with `[` or `<`. It decodes UTF-8/16/32 and normalizes CRLF
+  in the formatted text view. `WindowsLogDetector` must stay strict: generic JSON
+  with an `event` key or lowercase `<events><event>` XML is a normal document,
+  not an Event Viewer export.
+- `DataViewerView` is the Text, XML & JSON page: text/log files show as plain
+  text without a Formatted/Raw switch; JSON/XML get pretty-printing and colors.
+  `HARView` is the HAR page. Both accept drops through `model.openFile`, so a
+  drop lands in the right page no matter which viewer is in front.
 
 ## Data
 

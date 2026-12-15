@@ -39,8 +39,8 @@ struct ContentView: View {
         .onOpenURL { url in open(url) }
         .onReceive(NotificationCenter.default.publisher(for: .openLogFiles)) { note in
             guard let paths = note.object as? [String] else { return }
-            for path in paths { open(URL(fileURLWithPath: path)) }
             AppDelegate.pendingFiles.removeAll()
+            for path in paths { open(URL(fileURLWithPath: path)) }
         }
         .sheet(isPresented: Binding(
             get: { model.isHelpPresented },

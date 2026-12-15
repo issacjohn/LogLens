@@ -54,7 +54,7 @@ Open a Windows Event Viewer export on the Mac:
 | `.csv` | Event Viewer’s *Save All Events As CSV* |
 | `.json` | `evtx_dump` JSONL, Winlogbeat, or a generic JSON export |
 
-Drag a file onto the page, use **File > Open Windows Log…**, or double-click a supported file in Finder.
+Drag a file onto the page, use **File > Open Windows Log…**, or right-click a supported file in Finder and choose **Open With > LogLens** (or double-click if LogLens is the default).
 
 The page is built for the way people actually troubleshoot Windows logs:
 
@@ -68,18 +68,32 @@ The page is built for the way people actually troubleshoot Windows logs:
 
 > Live collection from a remote Windows PC over WinRM/SMB is not part of this version. Export the log from Windows, then open it here.
 
-### XML & JSON
-Open **XML & JSON** from the sidebar, **File > Open XML or JSON…**, by dragging a file in, or from Finder.
+### Text, XML & JSON
+Open **Text, XML & JSON** from the sidebar, **File > Open Text, XML or JSON…** (⌥⌘O), by dragging a file in, or by right-clicking a file in Finder and choosing **Open With > LogLens**.
 
-- JSON, JSON Lines (`.jsonl` / `.ndjson`), XML, and `.plist`
-- Pretty-printed automatically on open
+- Text and log files (`.log`, `.txt`, `.out`, `.err`, `.trace`, `.console`, `.audit`, `.conf`, `.cfg`, `.ini`, `.yaml`, `.md`, …) shown line for line
+- UTF-8, UTF-16, and UTF-32 text is decoded; Windows CRLF line endings are normalized in the formatted view
+- JSON, JSON Lines (`.jsonl` / `.ndjson`), XML, and `.plist` (including binary plists) pretty-printed automatically on open
 - Syntax colors, line wrapping, and a **Formatted / Raw** switch
 - Native find with **⌘F**, copy, and save a copy
 - Windows event XML/JSON is recognized and sent to **Windows Events** instead of the generic viewer
 - Large files show a clear truncated preview rather than freezing the app
 
+### Open With from Finder
+Right-click a file in Finder and choose **Open With > LogLens**. Each file opens in the page that fits it:
+
+| File | Opens in |
+| --- | --- |
+| `.evtx`, Event Viewer `.xml` / `.json` / `.jsonl`, `.csv` | **Windows Events** |
+| `.har`, or a JSON file that is a HAR capture | **HAR** |
+| `.logarchive` | **History** |
+| `.log`, `.txt`, and other text files | **Text, XML & JSON** (plain text) |
+| `.json`, `.jsonl`, `.ndjson`, `.xml`, `.plist` | **Text, XML & JSON** (formatted) |
+
+A generic JSON log with an `event` field stays in the viewer; only real Event Viewer exports go to Windows Events.
+
 ### HAR
-Open a browser HAR export from the **HAR** page, **File > Open HAR…** (⌥⌘H), by dragging it in, or from Finder.
+Open a browser HAR export from the **HAR** page, **File > Open HAR…** (⌥⌘H), by dragging it in, or from Finder (right-click > **Open With > LogLens**).
 
 - Request table with **status, method, URL, type, size, time, and start**
 - Search plus status / resource-type filters and sorting
@@ -106,7 +120,7 @@ Turn it on from the toolbar, the View > Logs menu, or Settings > Advanced. It ad
 
 ## Install
 
-Download `dist/LogLens-0.1.3.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
+Download `dist/LogLens-0.1.4.dmg` from this repository, open it, and drag **LogLens** to **Applications**.
 
 The build is ad-hoc signed, not notarized. If macOS says it cannot verify the app, Control-click LogLens in Applications and choose **Open** once. Everything runs locally; the only network request is the optional update check.
 
@@ -130,7 +144,7 @@ The app is installed to `~/Applications/LogLens.app` and signed ad hoc. To use y
 ### Checks
 
 ```sh
-tools/selftest.sh        # 97 in-app checks: parsers, predicates, real EVTX, log show, crash reports
+tools/selftest.sh        # 116 in-app checks: parsers, routing, real EVTX, log show, crash reports
 tools/grid-lint.sh       # spacing stays on the 4 pt grid
 tools/live-smoke.sh      # starts the real log stream for 3 seconds
 tools/history-smoke.sh   # runs a real log show query
@@ -159,6 +173,8 @@ All Swift files under `Sources/LogLens` are compiled as one module. SwiftUI’s 
 | Save current filter | ⌘D |
 | Open Windows log | ⌘O |
 | Open log archive | ⇧⌘O |
+| Open text, XML, or JSON | ⌥⌘O |
+| Open HAR | ⌥⌘H |
 | Export events | ⇧⌘E |
 | Save log archive | ⌥⌘S |
 | Advanced mode | ⌥⌘A |

@@ -384,28 +384,27 @@ final class AppModel {
 
     func presentDataOpenPanel() {
         let panel = NSOpenPanel()
-        panel.title = "Open XML or JSON"
-        panel.message = "LogLens pretty-prints JSON and XML automatically."
+        panel.title = "Open Text, XML, or JSON"
+        panel.message = "LogLens pretty-prints JSON and XML and shows text and log files line for line."
         panel.allowsMultipleSelection = false
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.xml, .json, .data]
+        panel.allowedContentTypes = [.json, .xml, .plainText, .log, .data]
         if panel.runModal() == .OK, let url = panel.url {
             openDataFile(url)
         }
     }
 
-    /// Finds the right home for a file opened from Finder: archive, Windows
-    /// event log, or the XML/JSON viewer.
+    /// Finds the right home for a file opened from Finder: archive, HAR,
+    /// Windows event log, or the text/XML/JSON viewer.
     func openFile(_ url: URL) {
-        if url.pathExtension.lowercased() == "logarchive" || url.hasDirectoryPath {
-            openArchive(url)
-        } else if HARParser.looksLikeHAR(url: url) {
-            openHARFile(url)
-        } else if WindowsLogDetector.isWindowsLog(url: url) {
-            importWindowsLog(url)
-        } else {
-            openDataFile(url)
+        let destination = FileRouter.destination(for: url)
+        NSLog("LogLens: opening %@ in %@", url.lastPathComponent, destination.title)
+        switch destination {
+        case .archive: openArchive(url)
+        case .har: openHARFile(url)
+        case .windows: importWindowsLog(url)
+        case .data: openDataFile(url)
         }
     }
 

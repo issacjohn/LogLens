@@ -26,27 +26,28 @@ struct DataViewerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
-            model.openDataFile(url)
+            model.openFile(url)
             return true
         }
-        .navigationTitle("XML & JSON")
+        .navigationTitle("Text, XML & JSON")
     }
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("Open XML or JSON", systemImage: "curlybraces")
+            Label("Open text, XML, or JSON", systemImage: "doc.text")
         } description: {
             VStack(spacing: Space.xs) {
-                Text("LogLens pretty-prints the file automatically, with syntax colors and a raw view when you need it.")
-                Text("Drag a .json, .jsonl, .ndjson, .xml, or .plist file here.")
+                Text("LogLens pretty-prints JSON and XML automatically and shows text and log files line for line.")
+                Text("Drag a .log, .txt, .json, .jsonl, .ndjson, .xml, or .plist file here, or right-click a file in Finder and choose Open With > LogLens.")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
             }
         } actions: {
             Button {
                 model.presentDataOpenPanel()
             } label: {
-                Label("Open XML or JSON…", systemImage: "folder")
+                Label("Open Text, XML or JSON…", systemImage: "folder")
             }
             .buttonStyle(.borderedProminent)
         }
@@ -97,15 +98,17 @@ struct DataViewerView: View {
 
             Spacer(minLength: Space.sm)
 
-            Picker("View", selection: Binding(
-                get: { viewer.showRaw },
-                set: { viewer.showRaw = $0 })) {
-                Text("Formatted").tag(false)
-                Text("Raw").tag(true)
+            if viewer.canShowRaw {
+                Picker("View", selection: Binding(
+                    get: { viewer.showRaw },
+                    set: { viewer.showRaw = $0 })) {
+                    Text("Formatted").tag(false)
+                    Text("Raw").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 180)
+                .help("Switch between the pretty-printed and original text")
             }
-            .pickerStyle(.segmented)
-            .frame(width: 180)
-            .help("Switch between the pretty-printed and original text")
 
             Toggle("Wrap", isOn: Binding(
                 get: { viewer.wrapLines },
@@ -174,6 +177,8 @@ struct DataViewerView: View {
             }
             if viewer.showRaw {
                 Text("· Raw text")
+            } else if viewer.format == .text {
+                Text("· Plain text")
             } else {
                 Text("· Formatted automatically")
             }

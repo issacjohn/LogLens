@@ -8,16 +8,32 @@
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleIconName</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.3</string>
+<key>CFBundleShortVersionString</key><string>0.1.4</string>
 <key>CFBundleVersion</key><string>__BUILD__</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
-<key>NSHumanReadableCopyright</key><string>LogLens. Reads macOS unified logs and Windows Event Viewer logs locally.</string>
+<key>NSHumanReadableCopyright</key><string>LogLens. Reads macOS unified logs, crash reports, Windows Event Viewer logs, text and log files, XML, JSON, and HAR captures locally.</string>
 <key>NSAppleEventsUsageDescription</key><string>LogLens asks this only when you choose to collect a diagnostic report, which needs administrator approval.</string>
 <key>UTImportedTypeDeclarations</key>
 <array>
+  <dict>
+    <key>UTTypeIdentifier</key><string>app.loglens.logfile</string>
+    <key>UTTypeDescription</key><string>Log File</string>
+    <key>UTTypeConformsTo</key><array><string>public.log</string><string>public.plain-text</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>out</string><string>err</string><string>trace</string><string>console</string><string>audit</string></array>
+    </dict>
+  </dict>
+  <dict>
+    <key>UTTypeIdentifier</key><string>app.loglens.configtext</string>
+    <key>UTTypeDescription</key><string>Text Configuration</string>
+    <key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>conf</string><string>cfg</string><string>ini</string></array>
+    </dict>
+  </dict>
   <dict>
     <key>UTTypeIdentifier</key><string>app.loglens.logarchive</string>
     <key>UTTypeDescription</key><string>macOS Log Archive</string>
@@ -78,13 +94,39 @@
     <key>CFBundleTypeName</key><string>JSON Lines Log</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSHandlerRank</key><string>Alternate</string>
-    <key>LSItemContentTypes</key><array><string>app.loglens.ndjson</string></array>
+    <key>LSItemContentTypes</key><array><string>app.loglens.ndjson</string><string>public.ndjson</string></array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>Text and Log</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.plain-text</string>
+      <string>public.log</string>
+      <string>com.apple.log</string>
+      <string>public.yaml</string>
+      <string>app.loglens.logfile</string>
+      <string>app.loglens.configtext</string>
+    </array>
+  </dict>
+  <dict>
+    <key>CFBundleTypeName</key><string>XML and JSON</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Alternate</string>
+    <key>LSItemContentTypes</key>
+    <array>
+      <string>public.xml</string>
+      <string>public.json</string>
+      <string>com.apple.property-list</string>
+    </array>
   </dict>
   <dict>
     <key>CFBundleTypeName</key><string>Event Log Export</string>
     <key>CFBundleTypeRole</key><string>Viewer</string>
     <key>LSHandlerRank</key><string>Alternate</string>
-    <key>LSItemContentTypes</key><array><string>public.xml</string><string>public.comma-separated-values-text</string><string>public.json</string></array>
+    <key>LSItemContentTypes</key>
+    <array><string>public.comma-separated-values-text</string></array>
   </dict>
 </array>
 </dict></plist>
