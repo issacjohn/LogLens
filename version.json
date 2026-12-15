@@ -1,8 +1,8 @@
 {
-  "version": "0.1.3",
-  "tag": "v0.1.3",
-  "dmg": "https://github.com/issacjohn/LogLens/releases/download/v0.1.3/LogLens-0.1.3.dmg",
-  "sha256": "https://github.com/issacjohn/LogLens/releases/download/v0.1.3/SHA256.txt",
-  "release": "https://github.com/issacjohn/LogLens/releases/tag/v0.1.3",
-  "notes": "HAR viewer for browser network captures.\n\n- New HAR page; open from the sidebar, File menu, Finder, or drag and drop\n- Request table with status, method, URL, type, size, time, and start\n- Search, status/type filters, and sorting\n- Overview/Headers/Payload/Response/Timings tabs and a timing waterfall\n- Copy as cURL, headers, or response; open the request URL\n- 97 self-tests"
+  "version": "0.1.4",
+  "tag": "v0.1.4",
+  "dmg": "https://github.com/issacjohn/LogLens/releases/download/v0.1.4/LogLens-0.1.4.dmg",
+  "sha256": "https://github.com/issacjohn/LogLens/releases/download/v0.1.4/SHA256.txt",
+  "release": "https://github.com/issacjohn/LogLens/releases/tag/v0.1.4",
+  "notes": "Open text and log files from Finder in the right tab.\n\n- Right-click any supported file in Finder > Open With > LogLens\n- Text and log files (.log, .txt, .out, .err, .trace, .console, .audit, .conf, .ini, .yaml, .md) open in Text, XML & JSON\n- Bracketed or syslog logs stay text; UTF-16 decoded; CRLF normalized\n- Binary plists shown as XML\n- Each file lands in its tab: Windows Events, HAR, History, or Text, XML & JSON\n- 116 self-tests"
 }
